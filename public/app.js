@@ -425,7 +425,7 @@ function retentions() {
   const options = E.canRetain(me).map((p) => h('li', {}, h('label', { className: 'keep' }, h('input', { type: 'checkbox', onchange: (e) => { e.target.checked ? picked.add(p.id) : picked.delete(p.id); update(); } }), row(p.id, money(p.value)))));
   mount('retain', h('div', { className: 'home retain enter-kids' },
     h('div', { className: 'mine-head' }, crest(me.club, 72), h('div', {}, h('h1', {}, t('retainTitle')), h('p', { className: 'soft' }, t('retainLead', { t: teamName(me.club), n: PSL12.MAX_KEEP })))),
-    h('section', { className: 'card' }, h('ul', { className: 'list' }, me.squad.map((s) => h('li', { className: 'locked' }, crest(me.club, 32), row(s.id, paid(s), t(s.extra ? 'extraSign' : P(s.id).psl12 ? 'signing' : 'announced')))), me.ready ? null : options), h('p', { className: 'soft small' }, t('retainNote', { d: PSL12.UPDATED }))),
+    h('section', { className: 'card' }, h('ul', { className: 'list' }, me.squad.map((s) => h('li', { className: 'locked' }, crest(me.club, 32), row(s.id, paid(s), E.isCaptain(g, me.club, s.id) ? t('captain') : t(s.extra ? 'extraSign' : P(s.id).psl12 ? 'signing' : PSL12.KEPT_SIGNING[me.club] === P(s.id).name ? 'keptSign' : 'announced')))), me.ready ? null : options), h('p', { className: 'soft small' }, t('retainNote', { d: PSL12.UPDATED }))),
     me.ready ? h('p', { className: 'lead' }, t('waitTeams'), ' ', ui.time) : h('div', { className: 'dock' }, h('div', { className: 'dock-info' }, purse, ui.time, count), h('div', { className: 'dock-btns' }, send))));
   update();
 }
@@ -600,10 +600,10 @@ $('#sheet').onclose = () => {
 // A tap outside the window closes it, as people expect on a phone.
 $('#sheet').onclick = (e) => { if (e.target === $('#sheet')) { const r = e.target.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) closeSheet(); } };
 /** A squad member, with what the price says about the deal. */
-function memberRow(s) {
+function memberRow(s, captain) {
   const p = P(s.id), dot = s.kept ? null : mark(s, p.worth), say = s.kept ? ['kept', ''] : { '🟢': ['cheap', 'yes'], '🔴': ['dear', 'no'], '⚪': ['autoFill', ''] }[dot];
   const tile = h('span', { className: `role-tile small-tile t${p.base}` }, roleArt(p.role, 28));
-  return h('li', {}, tile, h('span', { className: 'grow' }, h('strong', {}, PN(s.id)), h('span', { className: 'soft small block' }, [role(p), `${t('rating')} ${p.rating}`, p.country === 'PAK' ? '' : t('overseas')].filter(Boolean).join(sep()))), h('span', { className: 'right num' }, h('strong', {}, paid(s)), say ? h('span', { className: `small block deal ${say[1]}` }, t(say[0])) : null));
+  return h('li', {}, tile, h('span', { className: 'grow' }, h('strong', {}, PN(s.id)), h('span', { className: 'soft small block' }, [captain ? t('captain') : '', role(p), `${t('rating')} ${p.rating}`, p.country === 'PAK' ? '' : t('overseas')].filter(Boolean).join(sep()))), h('span', { className: 'right num' }, h('strong', {}, paid(s)), say ? h('span', { className: `small block deal ${say[1]}` }, t(say[0])) : null));
 }
 const figure = (label, value) => h('div', {}, h('dt', {}, t(label)), h('dd', { className: 'num' }, value));
 function squadSheet(i) {
@@ -616,7 +616,7 @@ function squadSheet(i) {
   openSheet(head, tabs,
     h('dl', { className: 'figures' }, over ? [figure('rating', score.toFixed(1)), figure('place', `${place}/${g.teams.length}`)] : [figure('picSquad', `${team.squad.length}/${m.squad}`)], figure('spent', money(spent)), over ? null : h('div', {}, h('dt', {}, t('purse', { x: '' }).replace(/:\s*$/, '')), h('dd', { className: 'num' }, money(team.purse))), figure('overseas', abroad)),
     gaps ? h('p', { className: 'small' }, t(over ? 'short' : 'need', { x: gaps })) : '',
-    ...(groups.length ? groups.flatMap(([name, list]) => [h('h3', { className: 'group' }, `${name} (${list.length})`), h('ul', { className: 'list' }, list.map(memberRow))]) : [h('p', { className: 'soft empty' }, t('empty'))]),
+    ...(groups.length ? groups.flatMap(([name, list]) => [h('h3', { className: 'group' }, `${name} (${list.length})`), h('ul', { className: 'list' }, list.map((s) => memberRow(s, E.isCaptain(g, team.club, s.id))))]) : [h('p', { className: 'soft empty' }, t('empty'))]),
     over ? h('button', { className: 'primary wide', onclick: () => sharePicture(squadCard(g, team, score, place), fileOf(team.club), squadText(g, i)) }, t('shareSquad')) : '');
 }
 function setsSheet() {

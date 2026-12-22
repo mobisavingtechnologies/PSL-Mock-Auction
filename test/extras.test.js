@@ -20,7 +20,7 @@ test('PSL 12 lists use known players at the right franchise', () => {
 });
 test('retentions follow the rules', () => {
   const g = E.createGame('psl12', me, 0), t = g.teams[0], options = E.canRetain(t);
-  assert.equal(g.phase, 'retain'); assert.equal(t.purse, 5050 - 630); assert.equal(t.squad.length, 3);
+  assert.equal(g.phase, 'retain'); assert.equal(t.purse, 5050 - 700); assert.equal(t.squad.length, 3);
   const rp = g.teams.find((x) => x.club === 'RP'); assert.ok(!E.canRetain(rp).some((p) => p.name === 'Daryl Mitchell'), 'signed elsewhere');
   assert.equal(E.retainProblem(g, 0, options.slice(0, 7).map((p) => p.id)), 'many');
   assert.equal(E.retainProblem(g, 0, [options[0].id, options[0].id]), 'bad');
@@ -30,6 +30,16 @@ test('retentions follow the rules', () => {
   const kept = new Set(g.teams.flatMap((x) => x.squad.map((s) => s.id)));
   assert.ok(g.queue.every((id) => !kept.has(id) && !PLAYERS[id].psl12));
   for (const x of g.teams) { assert.ok(x.squad.length <= P12.MAX_KEEP); assert.ok(E.overseasCount(x) <= E.MODES.psl12.overseas); }
+});
+test('captains stay with their team, and direct signings count towards the seven', () => {
+  const g = E.createGame('psl12', [{ name: 'A', club: 'MS' }], 0), ms = g.teams[0], id = (n) => PLAYERS.find((p) => p.name === n).id;
+  for (const [club, name] of Object.entries(P12.CAPTAINS)) { const t = g.teams.find((x) => x.club === club); assert.equal(t.squad.filter((s) => s.id === id(name)).length, 1, name); assert.ok(E.isCaptain(g, club, id(name))); }
+  assert.equal(E.isCaptain({ mode: 'full' }, 'LQ', id('Shaheen Shah Afridi')), false);
+  for (const n of ['Ashton Turner', 'Arafat Minhas', 'Sahibzada Farhan']) assert.ok(ms.squad.some((s) => s.id === id(n)), n);
+  assert.equal(ms.squad.length, 6); const more = E.canRetain(ms).filter((p) => p.country === 'PAK').map((p) => p.id);
+  assert.equal(E.retainProblem(g, 0, more.slice(0, 1)), null); assert.equal(E.retainProblem(g, 0, more.slice(0, 2)), 'many');
+  for (let t = 0; g.phase !== 'over'; t += 200) E.tick(g, t);
+  for (const t of g.teams) { assert.equal(t.squad.length, 18); assert.ok(t.purse >= 0); }
 });
 test('the same seed gives the same auction and season', () => {
   const a = run('quick', { seed: 42 }), b = run('quick', { seed: 42 }), c = run('quick', { seed: 43 });

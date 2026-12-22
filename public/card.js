@@ -1,7 +1,7 @@
 // The shareable squad picture (4:5, the Instagram portrait size) in the franchise's colours.
 import { PLAYERS } from './players.js';
 import { FRANCHISES, crestShapes } from './franchises.js';
-import { MODES, story, standings, dearestBuys } from './engine.js';
+import { MODES, story, standings, dearestBuys, isCaptain } from './engine.js';
 import { t, money, paid, dearest, getLang, teamName, teamShort, playerName } from './i18n.js';
 
 const onColour = (hex) => { const [a, b, c] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return a * 0.299 + b * 0.587 + c * 0.114 > 140 ? '#141414' : '#ffffff'; };
@@ -71,8 +71,9 @@ export async function squadCard(g, team, score, place) {
       const p = PLAYERS[s.id], left = 50 + (i % 2) * 497, y = 424 + (i >> 1) * tall, mid = y + (tall - 8) / 2;
       box(left, y, 483, tall - 8, 12, f.main); box(left, y, 483, tall - 8, 12, f.ink, i > 1 ? 0.1 : 0.2);
       box(left + 12, mid - 19, 82, 38, 8, f.alt); text(t(`tag${p.role}`), left + 53, mid + 8, { size: 22, align: 'center', fill: on, max: 70 });
-      text(playerName(p) + (p.country === 'PAK' ? '' : ' *'), left + 108, mid - 2, { size: 33, max: 362 });
-      text(paid(s), left + 108, mid + 29, { size: 26, weight: 500, max: 362 });
+      const name = playerName(p) + (p.country === 'PAK' ? '' : ' *') + (isCaptain(g, team.club, s.id) ? ` (${t('capShort')})` : '');
+      if (rtl) { text(name, left + 108, mid + 8, { size: 33, max: 240 }); text(paid(s), left + 471, mid + 8, { size: 26, weight: 500, align: 'right', max: 118 }); } // tall letters: one line
+      else { text(name, left + 108, mid - 2, { size: 33, max: 362 }); text(paid(s), left + 108, mid + 29, { size: 26, weight: 500, max: 362 }); }
     });
     return c;
   }
@@ -82,7 +83,7 @@ export async function squadCard(g, team, score, place) {
     box(50, y, 980, row - 8, 12, f.main); box(50, y, 980, row - 8, 12, f.ink, i ? 0.1 : 0.2);
     const tagH = Math.min(38, row - 18);
     box(66, mid - tagH / 2, 100, tagH, 8, f.alt); text(t(`tag${p.role}`), 116, mid + 9, { size: 25, align: 'center', fill: on, max: 86 });
-    text(playerName(p) + (p.country === 'PAK' ? '' : ' *'), 186, mid + size * 0.35, { size, max: 560 });
+    text(playerName(p) + (p.country === 'PAK' ? '' : ' *') + (isCaptain(g, team.club, s.id) ? ` (${t('capShort')})` : ''), 186, mid + size * 0.35, { size, max: 560 });
     text(paid(s), 1008, mid + size * 0.33, { size: size * 0.88, weight: 600, align: 'right', max: 250 });
   });
   return c;

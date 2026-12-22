@@ -41,7 +41,8 @@ The free plan sleeps after 15 quiet minutes and takes about a minute to wake. Ch
 
 0. New direct signings go in `EXTRA` (paid outside the purse) with the player added to `players.js`, marked `12`.
 1. In `public/psl12.js`, list every kept player under `RETAINED`, spelled as in `players.js`. Put a fee in `FEES` where it differs from the PSL 11 price (in lakh).
-2. Update `UPDATED`, set `FINAL` to `true` and run `npm test`. The choosing screen then disappears.
+2. Put each captain under `CAPTAINS`. He is locked to his team and marked in the squad and on the shared picture.
+3. Update `UPDATED`, set `FINAL` to `true` and run `npm test`. The choosing screen then disappears.
 
 Simplified for now: squad of 18, 6 overseas, and no rule about releasing a top-price player. The PCB has not published every PSL 12 rule.
 

@@ -131,10 +131,12 @@ const byName = new Map(PLAYERS.map((p) => [p.name, p]));
 const extra = new Set(Object.values(PSL12.EXTRA).flat());
 const fee = (p) => PSL12.FEES[p.name] ?? p.value;
 const keep = (t, p) => { t.squad.push({ id: p.id, price: fee(p), kept: true }); t.purse -= fee(p); };
+/** Is this player the captain of this team? Only PSL 12 has real squads, so only there. */
+export const isCaptain = (g, club, id) => !!MODES[g.mode].retain && PSL12.CAPTAINS[club] === player(id).name;
 /** PSL 11 players a team may still choose to keep. */
 export const canRetain = (t) => PLAYERS.filter((p) => p.club === t.club && !p.psl12 && !extra.has(p.name) && !t.squad.some((s) => s.id === p.id)).sort((a, b) => b.rating - a.rating);
 function startRetentions(g, now) {
-  for (const t of g.teams) for (const n of [PSL12.SIGNED[t.club], ...PSL12.RETAINED[t.club]]) if (n) keep(t, byName.get(n));
+  for (const t of g.teams) for (const n of new Set([PSL12.SIGNED[t.club], PSL12.CAPTAINS[t.club], ...PSL12.RETAINED[t.club]])) if (n) keep(t, byName.get(n));
   for (const t of g.teams) for (const n of PSL12.EXTRA[t.club]) t.squad.push({ id: byName.get(n).id, price: 0, kept: true, extra: true });
   g.phase = 'retain'; g.resumeAt = now + RETAIN_MS;
   for (const t of g.teams) t.ready = PSL12.FINAL;
