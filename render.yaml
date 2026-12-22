@@ -1,0 +1,16 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Friend rooms live in memory, so this must stay a single instance.
+services:
+  - type: web
+    name: aik-do-teen
+    runtime: node
+    plan: free # sleeps after 15 quiet minutes; a paid plan stays awake
+    region: singapore
+    buildCommand: npm test
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: HOST
+        value: 0.0.0.0

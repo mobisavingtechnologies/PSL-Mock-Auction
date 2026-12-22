@@ -1,0 +1,215 @@
+// Auction rules. Pure state + functions: the browser runs it for solo games, the server for friend rooms.
+// All money is in lakh. State is plain JSON so it can be saved.
+import { PLAYERS } from './players.js';
+
+export const CITIES = ['Lahore', 'Karachi', 'Islamabad', 'Peshawar', 'Quetta', 'Multan', 'Hyderabad', 'Rawalpindi'];
+export const MODES = {
+  quick: { teams: 4, squad: 7, purse: 2800, overseas: 3, pool: { 420: 13, 220: 9, 110: 10, 60: 10 },
+    need: { keeper: 1, bat: 2, bowl: 2 } },
+  full: { teams: 8, squad: 11, purse: 4500, overseas: 4, pool: null,
+    need: { keeper: 1, bat: 3, bowl: 4 } },
+};
+export const MIN_PRICE = 60;
+const OPEN_MS = 11000, BID_MS = 8000, FAST_MS = 1300, PAUSE_MS = 2600, FAST_PAUSE_MS = 1300;
+
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const player = (id) => PLAYERS[id];
+
+export const step = (p) => (p < 110 ? 5 : p < 220 ? 10 : p < 420 ? 20 : 25);
+export const nextPrice = (g) => (g.lot.leader === null ? g.lot.base : g.lot.price + step(g.lot.price));
+export const slotsLeft = (g, t) => MODES[g.mode].squad - t.squad.length;
+export const overseasCount = (t) => t.squad.filter((s) => player(s.id).country !== 'PAK').length;
+/** Highest bid a team can make and still afford the minimum price for every other empty slot. */
+export const maxBid = (g, t) => (slotsLeft(g, t) ? t.purse - MIN_PRICE * (slotsLeft(g, t) - 1) : 0);
+
+export function whyNot(g, ti) {
+  const t = g.teams[ti];
+  if (g.phase !== 'bidding') return 'wait';
+  if (!slotsLeft(g, t)) return 'full';
+  if (g.lot.leader === ti) return 'leading';
+  if (player(g.lot.id).country !== 'PAK' && overseasCount(t) >= MODES[g.mode].overseas) return 'overseas';
+  if (nextPrice(g) > maxBid(g, t)) return 'purse';
+  if (g.lot.passed.includes(ti)) return 'passed';
+  return null;
+}
+
+function counts(t) {
+  const c = { keeper: 0, bat: 0, bowl: 0 };
+  for (const { id } of t.squad) {
+    const r = player(id).role;
+    if (r === 'W') c.keeper++;
+    if (r === 'B' || r === 'W' || r === 'A') c.bat++;
+    if (r === 'F' || r === 'S' || r === 'A') c.bowl++;
+  }
+  return c;
+}
+export function missing(g, t) {
+  const c = counts(t), out = {};
+  for (const [k, n] of Object.entries(MODES[g.mode].need)) if (c[k] < n) out[k] = n - c[k];
+  return out;
+}
+export function score(g, t) {
+  if (!t.squad.length) return 0;
+  const avg = t.squad.reduce((s, x) => s + player(x.id).rating, 0) / MODES[g.mode].squad;
+  const gaps = Object.values(missing(g, t)).reduce((a, b) => a + b, 0);
+  return Math.max(0, Math.round((avg - gaps * 3) * 10) / 10);
+}
+
+function buildPool(mode) {
+  const quota = MODES[mode].pool;
+  for (;;) {
+    const lots = [420, 220, 110, 60].flatMap((base) => {
+      const tier = shuffle(PLAYERS.filter((p) => p.base === base));
+      return quota ? tier.slice(0, quota[base]) : tier;
+    });
+    // Enough keepers for every team, and enough local players to fill every squad.
+    const local = lots.filter((p) => p.country === 'PAK').length;
+    if (lots.filter((p) => p.role === 'W').length > MODES[mode].teams && local >= (quota ? 24 : 60)) return lots.map((p) => p.id);
+  }
+}
+
+/** humans: [{name, city}]. Computer teams take the remaining cities. */
+export function createGame(mode, humans, now) {
+  const m = MODES[mode];
+  const taken = humans.map((h) => h.city);
+  const free = shuffle(CITIES.filter((c) => !taken.includes(c)));
+  const teams = [...humans.map((h) => ({ ...h, bot: false })), ...free.slice(0, m.teams - humans.length).map((city) => ({ name: 'Computer', city, bot: true }))]
+    .map((t) => ({ ...t, purse: m.purse, squad: [], away: false }));
+  const g = { mode, teams, queue: buildPool(mode), unsold: [], round: 1, done: 0, total: 0, phase: 'bidding', lot: null, last: null, log: [], seq: 0 };
+  g.total = g.queue.length;
+  openLot(g, now);
+  return g;
+}
+
+function openLot(g, now) {
+  if (g.teams.every((t) => !slotsLeft(g, t))) return finish(g);
+  if (!g.queue.length) {
+    if (g.round === 1 && g.unsold.length) {
+      g.round = 2; g.queue = shuffle(g.unsold); g.unsold = []; g.done = 0; g.total = g.queue.length;
+    } else return finish(g);
+  }
+  const id = g.queue.shift();
+  const p = player(id);
+  g.done++; g.seq++;
+  g.phase = 'bidding';
+  g.lot = { id, base: g.round === 2 ? MIN_PRICE : p.base, price: 0, leader: null, passed: [], bids: 0, limits: [], endsAt: now + OPEN_MS, botAt: 0, span: OPEN_MS };
+  g.lot.limits = g.teams.map((t) => (t.bot ? botLimit(g, t, p) : 0));
+  schedule(g, now, true);
+}
+
+/** What a computer team is willing to pay for this player. */
+function botLimit(g, t, p) {
+  const left = slotsLeft(g, t);
+  if (!left) return 0;
+  const money = g.teams.reduce((s, x) => s + x.purse, 0);
+  const slots = g.teams.reduce((s, x) => s + slotsLeft(g, x), 0);
+  const upcoming = [p.id, ...g.queue].map((id) => player(id).value).sort((a, b) => b - a).slice(0, slots);
+  const heat = Math.min(1.7, Math.max(0.6, money / upcoming.reduce((a, b) => a + b, 0)));
+  const gaps = missing(g, t);
+  const wanted = (p.role === 'W' && gaps.keeper) || ('BWA'.includes(p.role) && gaps.bat) || ('FSA'.includes(p.role) && gaps.bowl);
+  const forced = Object.values(gaps).reduce((a, b) => a + b, 0) >= left;
+  let mult = wanted ? 1.12 : forced ? 0.35 : 0.9;
+  if (p.role === 'W' && !gaps.keeper) mult *= 0.6;
+  const limit = p.value * heat * mult * (0.7 + Math.random() * 0.6);
+  // Never put more than about 45% of the spare purse on one player.
+  return Math.min(Math.max(limit, wanted && forced ? p.base : 0), Math.max(MIN_PRICE, maxBid(g, t) * (left <= 2 ? 1 : 0.45)));
+}
+
+const canPlay = (g, i) => { const w = whyNot(g, i); return w === null || w === 'leading'; };
+/** Nobody human can or wants to bid, so the lot can run quickly. */
+export const isFast = (g) => g.teams.every((t, i) => t.bot || t.away || (!canPlay(g, i)));
+const willing = (g) => g.teams.map((t, i) => i).filter((i) => g.teams[i].bot && whyNot(g, i) === null && nextPrice(g) <= g.lot.limits[i]);
+
+function schedule(g, now, opening = false) {
+  const fast = isFast(g);
+  const span = fast ? FAST_MS : opening ? OPEN_MS : BID_MS;
+  g.lot.span = span; g.lot.endsAt = now + span;
+  g.lot.botAt = willing(g).length ? now + (fast ? 220 : (opening ? 1800 : 900) + Math.random() * 2200) : 0;
+}
+
+export function bid(g, ti, now, expected) {
+  if (whyNot(g, ti) !== null) return false;
+  const price = nextPrice(g);
+  if (expected !== undefined && expected !== price) return false; // someone else got in first
+  g.lot.price = price; g.lot.leader = ti; g.lot.bids++; g.seq++;
+  schedule(g, now);
+  return true;
+}
+
+export function pass(g, ti, now) {
+  if (g.phase !== 'bidding' || g.lot.leader === ti || g.lot.passed.includes(ti)) return false;
+  g.lot.passed.push(ti); g.seq++;
+  if (isFast(g)) schedule(g, now);
+  return true;
+}
+
+export function setAway(g, ti, away, now) {
+  if (g.teams[ti].away === away) return;
+  g.teams[ti].away = away; g.seq++;
+  if (g.phase === 'bidding' && away && isFast(g)) schedule(g, now);
+}
+
+/** Moves the auction forward. Returns true when something changed. */
+export function tick(g, now) {
+  if (g.phase === 'over') return false;
+  if (g.phase === 'pause') { if (now < g.resumeAt) return false; openLot(g, now); return true; }
+  if (g.lot.botAt && now >= g.lot.botAt) {
+    const w = willing(g);
+    g.lot.botAt = 0;
+    if (w.length) return bid(g, pick(w), now);
+  }
+  if (now < g.lot.endsAt) return false;
+  hammer(g, now);
+  return true;
+}
+
+function hammer(g, now) {
+  const { id, leader, price } = g.lot;
+  const fast = isFast(g);
+  if (leader === null) g.unsold.push(id);
+  else { g.teams[leader].purse -= price; g.teams[leader].squad.push({ id, price }); }
+  g.last = { id, team: leader, price };
+  g.log.unshift(g.last);
+  g.phase = 'pause'; g.resumeAt = now + (fast ? FAST_PAUSE_MS : PAUSE_MS); g.seq++;
+}
+
+/** Short squads are completed with unsold players at the minimum price. */
+function finish(g) {
+  const left = [...new Set([...g.unsold, ...g.queue])];
+  for (let open = true; open;) {
+    open = false;
+    for (const t of g.teams) {
+      if (!slotsLeft(g, t)) continue;
+      const roomAbroad = overseasCount(t) < MODES[g.mode].overseas;
+      const gaps = missing(g, t);
+      const fits = left.filter((id) => roomAbroad || player(id).country === 'PAK');
+      const helps = (id) => (gaps.keeper && player(id).role === 'W') || (gaps.bat && 'BWA'.includes(player(id).role)) || (gaps.bowl && 'FSA'.includes(player(id).role));
+      const id = fits.find(helps) ?? fits[0];
+      if (id === undefined) continue;
+      left.splice(left.indexOf(id), 1);
+      t.squad.push({ id, price: MIN_PRICE, auto: true }); t.purse -= MIN_PRICE;
+      open = true;
+    }
+  }
+  g.unsold = left; g.queue = []; g.phase = 'over'; g.lot = null; g.seq++;
+}
+
+export function standings(g) {
+  return g.teams.map((t, i) => ({ i, score: score(g, t), purse: t.purse })).sort((a, b) => b.score - a.score || b.purse - a.purse);
+}
+
+/** State that is safe to send to players: no computer limits, times as "ms left". */
+export function view(g, now) {
+  const { queue, resumeAt, ...rest } = g;
+  const v = { ...rest, log: g.log.slice(0, 12), fast: g.phase === 'bidding' && isFast(g) };
+  if (g.lot) { const { limits, botAt, endsAt, ...lot } = g.lot; v.lot = { ...lot, left: Math.max(0, endsAt - now) }; }
+  return v;
+}
+
+/** Restart the clock after a saved game is loaded. */
+export function resume(g, now) {
+  if (g.phase === 'bidding') schedule(g, now, g.lot.leader === null);
+  if (g.phase === 'pause') g.resumeAt = now + 800;
+  return g;
+}

@@ -1,0 +1,9 @@
+{
+  "name": "aik-do-teen",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Roman Urdu mock cricket auction. Unofficial fan game, points only.",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}
