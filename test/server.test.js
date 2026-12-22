@@ -37,6 +37,11 @@ test('two friends can play in a room', async (t) => {
   const both = await Promise.all([post('act', { ...a, type: 'bid', price }), post('act', { ...b, type: 'bid', price })]);
   assert.equal(both.filter((r) => r.ok).length, 1, 'only one bid wins at one price');
   await until(() => wb.last.game.lot.leader !== null);
+  assert.equal((await post('act', { ...b, type: 'pause', on: true })).error, 'host-only');
+  assert.equal((await post('act', { ...b, type: 'react', n: 2 })).ok, true);
+  assert.equal((await post('act', { ...b, type: 'react', n: 2 })).ok, false, 'reactions are rate limited');
+  assert.equal((await post('act', { ...a, type: 'pause', on: true })).ok, true);
+  assert.equal((await post('act', { ...a, type: 'pause', on: false })).ok, true);
   assert.equal((await post('act', { code: a.code, token: 'nope', type: 'bid', price })).status, 403);
   assert.equal((await fetch(`${base}server.js`)).status, 404);
   assert.equal((await fetch(`${base}..%2fserver.js`)).status, 404);
@@ -47,4 +52,27 @@ test('two friends can play in a room', async (t) => {
   await until(() => back.last?.game && wa.last.room.seats[1].online);
   assert.equal(back.last.me, 1);
   assert.equal((await post('act', { ...b, code: 'ZZZZZ', type: 'check' })).status, 404);
+});
+
+test('PSL 12 works in a room, and a missing host cannot leave it paused', async (t) => {
+  const server = createServer(); await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.shutdown());
+  const base = `http://127.0.0.1:${server.address().port}/api/`, post = async (path, body) => (await fetch(base + path, { method: 'POST', body: JSON.stringify(body) })).json();
+  const a = await post('create', { name: 'Ali', club: 'PZ', mode: 'psl12', pace: 'slow' }), b = await post('join', { name: 'Sana', club: 'KK', code: a.code });
+  const res = await fetch(`${base}stream?code=${b.code}&token=${b.token}`); let last = null;
+  (async () => { let buf = ''; const d = new TextDecoder(); for await (const c of res.body) { buf += d.decode(c, { stream: true }); const parts = buf.split('\n\n'); buf = parts.pop(); for (const p of parts) if (p.startsWith('data: ')) last = JSON.parse(p.slice(6)); } })().catch(() => {});
+  const until = async (f) => { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 20)); } assert.fail('timed out: ' + f); };
+  const hostStop = new AbortController(); t.after(() => hostStop.abort());
+  await fetch(`${base}stream?code=${a.code}&token=${a.token}`, { signal: hostStop.signal }); // the host is online too
+  await post('act', { ...a, type: 'start' });
+  await until(() => last?.game?.phase === 'retain');
+  assert.equal(last.game.pace, 'slow');
+  for (const ids of [null, 'x', [1e9], [-1], {}, [null]]) assert.equal((await post('act', { ...a, type: 'retain', ids })).ok, false);
+  assert.equal((await post('act', { ...a, type: 'retain', ids: [] })).ok, true);
+  assert.equal((await post('act', { ...b, type: 'retain', ids: [E.canRetain(last.game.teams[1])[0].id] })).ok, true);
+  await until(() => last.game.phase === 'intro');
+  assert.equal((await post('act', { ...a, type: 'pause', on: true })).ok, true);
+  await until(() => last.game.frozen);
+  await post('act', { ...a, type: 'leave' });
+  await until(() => !last.game.frozen);
 });

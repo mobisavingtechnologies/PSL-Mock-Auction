@@ -1,0 +1,100 @@
+// All screen text: [Roman Urdu, Urdu, English]. Add a language by adding a column.
+import * as RU from './lines.js';
+import * as UR from './lines-ur.js';
+import * as EN from './lines-en.js';
+import { NAMES_UR } from './names-ur.js';
+import { FRANCHISES } from './franchises.js';
+import { ROLE, COUNTRY } from './players.js';
+
+export const LANGS = { ru: 'Roman Urdu', ur: 'اردو', en: 'English' };
+const ORDER = Object.keys(LANGS), TAG = { ru: 'ur-Latn', ur: 'ur', en: 'en' };
+let lang = 'ru', col = 0;
+export const getLang = () => lang;
+export function setLang(l) { lang = ORDER.includes(l) ? l : 'ru'; col = ORDER.indexOf(lang); document.documentElement.lang = TAG[lang]; document.documentElement.dir = lang === 'ur' ? 'rtl' : 'ltr'; }
+export const lines = () => ({ ru: RU, ur: UR, en: EN })[lang];
+
+export const TEXT = {
+  settings: ['Settings', 'سیٹنگز', 'Settings'], quit: ['Chhor dein', 'چھوڑ دیں', 'Leave'], close: ['Band karein', 'بند کریں', 'Close'], back: ['Wapas', 'واپس', 'Back'],
+  language: ['Zubaan', 'زبان', 'Language'], theme: ['Theme', 'تھیم', 'Theme'], system: ['Auto', 'آٹو', 'Auto'], light: ['Light', 'لائٹ', 'Light'], dark: ['Dark', 'ڈارک', 'Dark'],
+  sound: ['Awaaz', 'آواز', 'Sound'], on: ['On', 'آن', 'On'], off: ['Off', 'آف', 'Off'],
+  quitAsk: ['Auction chhor dein? Aap ki team wapas nahi milegi.', 'آکشن چھوڑ دیں؟ آپ کی ٹیم واپس نہیں ملے گی۔', 'Leave the auction? You cannot get your team back.'],
+  crore: ['{n} crore', '{n} کروڑ', '{n} crore'], lakh: ['{n} lakh', '{n} لاکھ', '{n} lakh'],
+  // home
+  title: ['Apni franchise chalao, apni team banao', 'اپنی فرنچائز چلاؤ، اپنی ٹیم بناؤ', 'Run your franchise, build your team'],
+  lead: ['PSL ke khiladi, 8 franchises, aur purse aap ke haath mein.', 'پی ایس ایل کے کھلاڑی، 8 فرنچائزز، اور پرس آپ کے ہاتھ میں۔', 'PSL players, 8 franchises, and the purse is in your hands.'],
+  invited: ['Dost ne aap ko room {code} mein bulaya hai. Naam aur team chunein.', 'دوست نے آپ کو روم {code} میں بلایا ہے۔ نام اور ٹیم چنیں۔', 'A friend invited you to room {code}. Pick a name and a team.'],
+  name: ['Aap ka naam', 'آپ کا نام', 'Your name'], nameHint: ['Maslan: Bilal', 'مثلاً: بلال', 'For example: Bilal'], team: ['Aap ki team', 'آپ کی ٹیم', 'Your team'],
+  mode: ['Auction', 'آکشن', 'Auction'],
+  quick: ['Jaldi wali', 'جلدی والی', 'Quick'], quickInfo: ['4 teams, 7 khiladi, 28 crore', '4 ٹیمیں، 7 کھلاڑی، 28 کروڑ', '4 teams, 7 players, 28 crore'],
+  full: ['Poori auction', 'پوری آکشن', 'Full auction'], fullInfo: ['8 teams, 11 khiladi, 45 crore', '8 ٹیمیں، 11 کھلاڑی، 45 کروڑ', '8 teams, 11 players, 45 crore'],
+  psl12: ['PSL 12', 'پی ایس ایل 12', 'PSL 12'], psl12Info: ['Pehle khiladi retain karein, phir 13 ki squad', 'پہلے کھلاڑی ریٹین کریں، پھر 13 کی اسکواڈ', 'Retain players first, then a squad of 13'],
+  pace: ['Boli ki raftaar', 'بولی کی رفتار', 'Bidding speed'], fast: ['Tez', 'تیز', 'Fast'], normal: ['Normal', 'نارمل', 'Normal'], slow: ['Aaraam se', 'آرام سے', 'Slow'],
+  solo: ['Computer ke sath khelein', 'کمپیوٹر کے ساتھ کھیلیں', 'Play against the computer'], create: ['Dosto ke liye room banayein', 'دوستوں کے لیے روم بنائیں', 'Make a room for friends'],
+  code: ['Dost ka room code', 'دوست کا روم کوڈ', 'Friend’s room code'], join: ['Join karein', 'جوائن کریں', 'Join'],
+  daily: ['Aaj ka challenge #{n}', 'آج کا چیلنج #{n}', 'Today’s challenge #{n}'],
+  dailyInfo: ['Aaj sab ke paas {t} hai, aur wohi khiladi. Kis ki team sab se achi?', 'آج سب کے پاس {t} ہے، اور وہی کھلاڑی۔ کس کی ٹیم سب سے اچھی؟', 'Everyone gets {t} and the same players today. Who builds the best team?'],
+  dailyPlay: ['Challenge khelein', 'چیلنج کھیلیں', 'Play the challenge'], dailyDone: ['Aap ka score: {n}. Kal naya challenge aayega.', 'آپ کا اسکور: {n}۔ کل نیا چیلنج آئے گا۔', 'Your score: {n}. A new challenge comes tomorrow.'], dailyAgain: ['Practice karein', 'پریکٹس کریں', 'Practise'],
+  dailyFirst: ['Sirf pehli koshish ginti hai: {n}.', 'صرف پہلی کوشش گنی جاتی ہے: {n}۔', 'Only your first try counts: {n}.'],
+  foot: ['Fans ka banaya hua game. PSL, PCB ya kisi franchise ka official game nahi. Badges hamare apne design hain. Sirf points, koi paisa nahi. Prices PSL 11 (2026) se hain.', 'فینز کا بنایا ہوا گیم۔ پی ایس ایل، پی سی بی یا کسی فرنچائز کا آفیشل گیم نہیں۔ بیجز ہمارے اپنے ڈیزائن ہیں۔ صرف پوائنٹس، کوئی پیسہ نہیں۔ قیمتیں پی ایس ایل 11 (2026) سے ہیں۔', 'Made by fans. Not an official game of the PSL, the PCB or any franchise. The badges are our own designs. Points only, no money. Prices are from PSL 11 (2026).'],
+  credit: ['T20 stats:', 'ٹی ٹوئنٹی اعداد:', 'T20 stats:'],
+  // messages
+  needName: ['Pehle apna naam likhein.', 'پہلے اپنا نام لکھیں۔', 'Enter your name first.'], takenTry: ['{a} kisi dost ne le li. {b} chalegi? Dobara join dabayein.', '{a} کسی دوست نے لے لی۔ {b} چلے گی؟ دوبارہ جوائن دبائیں۔', 'A friend already has {a}. How about {b}? Press join again.'],
+  'no-room': ['Is code ka room nahi mila. Code dobara dekhein.', 'اس کوڈ کا روم نہیں ملا۔ کوڈ دوبارہ دیکھیں۔', 'No room with this code. Check the code.'], 'no-seat': ['Is room mein aap ki seat nahi mili.', 'اس روم میں آپ کی سیٹ نہیں ملی۔', 'You have no seat in this room.'],
+  started: ['Yeh auction shuru ho chuki hai.', 'یہ آکشن شروع ہو چکی ہے۔', 'This auction has already started.'], 'room-full': ['Room full hai.', 'روم فل ہے۔', 'The room is full.'], 'club-taken': ['Yeh team kisi dost ne le li. Doosri chunein.', 'یہ ٹیم کسی دوست نے لے لی۔ دوسری چنیں۔', 'A friend has this team. Pick another.'],
+  'slow-down': ['Thora sabar! Aik minute baad koshish karein.', 'تھوڑا صبر! ایک منٹ بعد کوشش کریں۔', 'Slow down! Try again in a minute.'], busy: ['Abhi bohat rush hai. Thori der baad koshish karein.', 'ابھی بہت رش ہے۔ تھوڑی دیر بعد کوشش کریں۔', 'Very busy right now. Try again in a little while.'],
+  oops: ['Kuch ghalat ho gaya. Dobara koshish karein.', 'کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔', 'Something went wrong. Please try again.'], offline: ['Internet ka masla hai. Dobara koshish karein.', 'انٹرنیٹ کا مسئلہ ہے۔ دوبارہ کوشش کریں۔', 'Connection problem. Please try again.'],
+  tooLate: ['Kisi aur ki boli pehle aa gayi.', 'کسی اور کی بولی پہلے آ گئی۔', 'Someone else bid first.'], lost: ['Connection toot gaya. Dobara jor rahe hain…', 'کنکشن ٹوٹ گیا۔ دوبارہ جوڑ رہے ہیں…', 'Connection lost. Reconnecting…'], found: ['Connection wapas aa gaya.', 'کنکشن واپس آ گیا۔', 'Connected again.'], closed: ['Room band ho chuka hai.', 'روم بند ہو چکا ہے۔', 'The room has closed.'],
+  copied: ['Copy ho gaya. WhatsApp par paste karein.', 'کاپی ہو گیا۔ واٹس ایپ پر پیسٹ کریں۔', 'Copied. Paste it in WhatsApp.'], noShare: ['Share nahi ho saka.', 'شیئر نہیں ہو سکا۔', 'Could not share.'], saved: ['Card download ho gaya: {f}', 'کارڈ ڈاؤن لوڈ ہو گیا: {f}', 'Card downloaded: {f}'],
+  // lobby
+  invite: ['Dosto ko bulayein', 'دوستوں کو بلائیں', 'Invite your friends'], sendCode: ['Yeh code bhej dein:', 'یہ کوڈ بھیج دیں:', 'Send them this code:'], shareLink: ['Link share karein', 'لنک شیئر کریں', 'Share link'],
+  inviteText: ['Meri cricket auction mein aao! Room code: {code}', 'میری کرکٹ آکشن میں آؤ! روم کوڈ: {code}', 'Join my cricket auction! Room code: {code}'], you: ['aap', 'آپ', 'you'], You: ['Aap', 'آپ', 'You'], away: ['offline', 'آف لائن', 'offline'], computer: ['Computer', 'کمپیوٹر', 'Computer'],
+  seats: ['{a}/{b} teams. Khaali teams computer chalayega.', '{a}/{b} ٹیمیں۔ خالی ٹیمیں کمپیوٹر چلائے گا۔', '{a}/{b} teams. The computer runs the empty ones.'], start: ['Auction shuru karein', 'آکشن شروع کریں', 'Start the auction'], waitHost: ['{name} auction shuru karenge. Intezar karein.', '{name} آکشن شروع کریں گے۔ انتظار کریں۔', 'Waiting for {name} to start the auction.'],
+  // retentions
+  retainTitle: ['Kis ko rakhna hai?', 'کس کو رکھنا ہے؟', 'Who do you keep?'], retainLead: ['{t} ke PSL 11 khiladi. Zyada se zyada {n} rakh sakte hain, baaqi auction mein jayenge.', '{t} کے پی ایس ایل 11 کھلاڑی۔ زیادہ سے زیادہ {n} رکھ سکتے ہیں، باقی آکشن میں جائیں گے۔', 'PSL 11 players of {t}. Keep up to {n}; the rest go to the auction.'],
+  signing: ['Nayi direct signing', 'نئی ڈائریکٹ سائننگ', 'New direct signing'], announced: ['Retain ho chuke (khabar)', 'ریٹین ہو چکے (خبر)', 'Reported as retained'],
+  retainNote: ['Asli lists 13 January tak aani hain. Fees PSL 11 ki price ke barabar maani gayi hain. {d} tak ki khabron se.', 'اصلی لسٹیں 13 جنوری تک آنی ہیں۔ فیس پی ایس ایل 11 کی قیمت کے برابر مانی گئی ہے۔ {d} تک کی خبروں سے۔', 'The real lists are due by 13 January. Fees are assumed equal to PSL 11 prices. Based on news up to {d}.'],
+  keep: ['{n} rakhein aur auction mein jayein', '{n} رکھیں اور آکشن میں جائیں', 'Keep {n} and go to the auction'], many: ['Sirf {n} rakh sakte hain', 'صرف {n} رکھ سکتے ہیں', 'You can keep only {n}'], tooDear: ['Baaqi squad ke liye purse nahi bachega', 'باقی اسکواڈ کے لیے پرس نہیں بچے گا', 'Not enough purse left for the rest'],
+  waitTeams: ['Baaqi teams soch rahi hain…', 'باقی ٹیمیں سوچ رہی ہیں…', 'Waiting for the other teams…'], timeLeft: ['{n} second baaqi', '{n} سیکنڈ باقی', '{n} seconds left'], kept: ['Retained', 'ریٹینڈ', 'Retained'],
+  // auction
+  setNo: ['Set {a}/{b}', 'سیٹ {a}/{b}', 'Set {a}/{b}'], setIs: ['Set {n}: {s}', 'سیٹ {n}: {s}', 'Set {n}: {s}'], more: ['aur {n}', 'اور {n}', '{n} more'], playerNo: ['Khiladi {a}/{b}', 'کھلاڑی {a}/{b}', 'Player {a}/{b}'], overseas: ['overseas', 'اوورسیز', 'overseas'],
+  category: ['Category', 'کیٹیگری', 'Category'], base: ['Base price', 'بیس پرائس', 'Base price'], was: ['PSL 11 price', 'پی ایس ایل 11 قیمت', 'PSL 11 price'], wasTeam: ['PSL 11 team', 'پی ایس ایل 11 ٹیم', 'PSL 11 team'], rating: ['Rating', 'ریٹنگ', 'Rating'], form: ['T20, 2023 se', 'ٹی ٹوئنٹی، 2023 سے', 'T20s since 2023'], sr: ['SR {n}', 'اسٹرائیک ریٹ {n}', 'SR {n}'], econ: ['econ {n}', 'اکانومی {n}', 'econ {n}'],
+  now: ['Abhi ki boli', 'ابھی کی بولی', 'Current bid'], opening: ['Shuru ki boli', 'شروع کی بولی', 'Opening bid'], noBid: ['Abhi koi boli nahi', 'ابھی کوئی بولی نہیں', 'No bids yet'], ahead: ['Aap sab se aage hain', 'آپ سب سے آگے ہیں', 'You are leading'], yourTurn: ['Aap ki baari! Jawab dein?', 'آپ کی باری! جواب دیں؟', 'Your turn! Any answer?'],
+  aik: ['Aik…', 'ایک…', 'Once…'], do: ['Do…', 'دو…', 'Twice…'], teen: ['Teen…', 'تین…', 'Last call…'], SOLD: ['SOLD', 'سولڈ', 'SOLD'], UNSOLD: ['UNSOLD', 'ان سولڈ', 'UNSOLD'],
+  franchises: ['Franchises', 'فرنچائزز', 'Franchises'], justSold: ['Abhi abhi bike', 'ابھی ابھی بکے', 'Just sold'], noneSold: ['Pehla sauda abhi hona hai.', 'پہلا سودا ابھی ہونا ہے۔', 'No sales yet.'], unsold: ['Unsold', 'ان سولڈ', 'Unsold'],
+  need: ['Abhi chahiye: {x}', 'ابھی چاہیے: {x}', 'Still needed: {x}'], short: ['Kami: {x}', 'کمی: {x}', 'Missing: {x}'], balanced: ['Team ka balance theek hai', 'ٹیم کا بیلنس ٹھیک ہے', 'The team is balanced'], seeSquad: ['Meri squad dekhein ({n})', 'میری اسکواڈ دیکھیں ({n})', 'See my squad ({n})'],
+  keeper: ['keeper', 'کیپر', 'keeper'], bat: ['batter', 'بیٹر', 'batter'], bowl: ['bowler', 'بولر', 'bowler'],
+  pass: ['Rehne do', 'رہنے دو', 'Pass'], jump: ['Seedha', 'سیدھا', 'Jump to'], bid: ['Boli lagayein', 'بولی لگائیں', 'Bid'], purse: ['Purse: {x}', 'پرس: {x}', 'Purse: {x}'], squad: ['Squad {a}/{b}, overseas {c}/{d}', 'اسکواڈ {a}/{b}، اوورسیز {c}/{d}', 'Squad {a}/{b}, overseas {c}/{d}'],
+  waitSet: ['Naya set aa raha hai', 'نیا سیٹ آ رہا ہے', 'New set coming up'], waitNext: ['Agla khiladi aa raha hai', 'اگلا کھلاڑی آ رہا ہے', 'Next player coming up'], isFull: ['Aap ki squad mukammal hai', 'آپ کی اسکواڈ مکمل ہے', 'Your squad is complete'], noOverseas: ['Overseas limit poori ({n})', 'اوورسیز کی حد پوری ({n})', 'Overseas limit reached ({n})'], noPurse: ['Purse mein itni jagah nahi', 'پرس میں اتنی جگہ نہیں', 'Not enough purse'], passed: ['Aap ne chhor diya', 'آپ نے چھوڑ دیا', 'You passed'],
+  pause: ['Rokein', 'روکیں', 'Pause'], play: ['Jaari rakhein', 'جاری رکھیں', 'Continue'], paused: ['Waqfa! Chai ka time.', 'وقفہ! چائے کا ٹائم۔', 'Paused! Tea break.'], react: ['Dosto ko jawab dein', 'دوستوں کو جواب دیں', 'React'],
+  mySquad: ['Aap ki squad', 'آپ کی اسکواڈ', 'Your squad'], empty: ['Abhi koi khiladi nahi.', 'ابھی کوئی کھلاڑی نہیں۔', 'No players yet.'], sets: ['Auction sets', 'آکشن سیٹس', 'Auction sets'], onNow: ['Abhi boli par', 'ابھی بولی پر', 'On sale now'], done: ['Mukammal', 'مکمل', 'Finished'], running: ['Jaari hai', 'جاری ہے', 'In progress'], nPlayers: ['{n} khiladi', '{n} کھلاڑی', '{n} players'],
+  // results
+  first: ['Mubarak! Aap ki team number one', 'مبارک! آپ کی ٹیم نمبر ون', 'Congratulations! Your team is number one'], good: ['Acchi team! Aap number {n}', 'اچھی ٹیم! آپ نمبر {n}', 'Good team! You are number {n}'], low: ['Aap number {n}. Agli baar sahi!', 'آپ نمبر {n}۔ اگلی بار سہی!', 'You are number {n}. Next time!'],
+  shareText: ['{t} ke liye meri auction squad. Rating {r}, number {p}:', '{t} کے لیے میری آکشن اسکواڈ۔ ریٹنگ {r}، نمبر {p}:', 'My auction squad for {t}. Rating {r}, number {p}:'], shareCard: ['Squad card share karein', 'اسکواڈ کارڈ شیئر کریں', 'Share squad card'], shareList: ['List share karein', 'لسٹ شیئر کریں', 'Share as text'], again: ['Dobara khelein', 'دوبارہ کھیلیں', 'Play again'],
+  season: ['Is team se season khelein', 'اس ٹیم سے سیزن کھیلیں', 'Play a season with this team'], best: ['Sab se acha sauda', 'سب سے اچھا سودا', 'Best deal'], top: ['Sab se mehnga khiladi', 'سب سے مہنگا کھلاڑی', 'Most expensive player'], before: ['{x} (PSL 11 mein {y})', '{x} (پی ایس ایل 11 میں {y})', '{x} ({y} in PSL 11)'],
+  real: ['PSL 11 wali {t} se muqabla', 'پی ایس ایل 11 والی {t} سے مقابلہ', 'Against the PSL 11 {t}'], realWin: ['Aap ki team behtar: {a} banaam {b}', 'آپ کی ٹیم بہتر: {a} بنام {b}', 'Your team is better: {a} to {b}'], realLose: ['Asli team aage: {b} banaam {a}', 'اصلی ٹیم آگے: {b} بنام {a}', 'The real team is ahead: {b} to {a}'], realTie: ['Barabar! Dono {a}', 'برابر! دونوں {a}', 'Level! Both on {a}'],
+  table: ['Final table', 'فائنل ٹیبل', 'Final table'], how: ['Score squad ki average rating hai. Har kami par 3 point katte hain. Rating 2023 se T20 performance aur PSL 11 ki price se bani hai.', 'اسکور اسکواڈ کی اوسط ریٹنگ ہے۔ ہر کمی پر 3 پوائنٹ کٹتے ہیں۔ ریٹنگ 2023 سے ٹی ٹوئنٹی کارکردگی اور پی ایس ایل 11 کی قیمت سے بنی ہے۔', 'The score is the squad’s average rating, minus 3 points for each gap. Ratings combine T20 performance since 2023 with the PSL 11 price.'],
+  // season
+  champions: ['{t} champion!', '{t} چیمپئن!', '{t} are champions!'], youWon: ['Trophy aap ki! {t} champion!', 'ٹرافی آپ کی! {t} چیمپئن!', 'The trophy is yours! {t} are champions!'], finish: ['League mein aap number {n}', 'لیگ میں آپ نمبر {n}', 'You finished number {n} in the league'], madeUp: ['Farzi season: computer ne ratings aur qismat se khela.', 'فرضی سیزن: کمپیوٹر نے ریٹنگ اور قسمت سے کھیلا۔', 'A make-believe season, played by the computer from ratings and luck.'],
+  yours: ['Aap ke match', 'آپ کے میچ', 'Your matches'], knock: ['Playoffs', 'پلے آف', 'Playoffs'], final: ['Final', 'فائنل', 'Final'], qualifier: ['Qualifier', 'کوالیفائر', 'Qualifier'], eliminator: ['Eliminator', 'ایلیمینیٹر', 'Eliminator'], eliminator2: ['Eliminator 2', 'ایلیمینیٹر 2', 'Eliminator 2'], league: ['League table', 'لیگ ٹیبل', 'League table'],
+  won: ['Jeet', 'جیت', 'Won'], lostM: ['Haar', 'ہار', 'Lost'], wl: ['{w} jeet, {l} haar', '{w} جیت، {l} ہار', '{w} won, {l} lost'], pts: ['{n} points', '{n} پوائنٹس', '{n} points'], runs: ['{n} runs', '{n} رنز', '{n} runs'], wickets: ['{n} wickets', '{n} وکٹوں', '{n} wickets'], topRuns: ['Sab se zyada runs', 'سب سے زیادہ رنز', 'Most runs'], topWickets: ['Sab se zyada wickets', 'سب سے زیادہ وکٹیں', 'Most wickets'],
+  // picture card
+  cardOf: ['{n} ki squad', '{n} کی اسکواڈ', '{n}’s squad'], cRating: ['RATING', 'ریٹنگ', 'RATING'], cPlace: ['POSITION', 'پوزیشن', 'POSITION'], cSpent: ['KHARCH', 'خرچ', 'SPENT'], cFoot: ['* overseas. Fan-made game, unofficial', '* اوورسیز۔ فینز کا گیم، ان آفیشل', '* overseas. Fan-made game, unofficial'],
+  tagB: ['BAT', 'بیٹر', 'BAT'], tagW: ['WK', 'کیپر', 'WK'], tagA: ['AR', 'آل راؤنڈ', 'AR'], tagF: ['FAST', 'فاسٹ', 'FAST'], tagS: ['SPIN', 'اسپن', 'SPIN'],
+};
+export const t = (key, vars = {}) => TEXT[key][col].replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+export const money = (l) => (l >= 100 ? t('crore', { n: +(l / 100).toFixed(2) }) : t('lakh', { n: l }));
+
+const TEAMS = { PZ: ['پشاور زلمی', 'زلمی'], LQ: ['لاہور قلندرز', 'قلندرز'], KK: ['کراچی کنگز', 'کنگز'], IU: ['اسلام آباد یونائیٹڈ', 'یونائیٹڈ'], QG: ['کوئٹہ گلیڈی ایٹرز', 'گلیڈی ایٹرز'], MS: ['ملتان سلطانز', 'سلطانز'], HK: ['حیدرآباد کنگز مین', 'کنگز مین'], RP: ['راولپنڈیز', 'پنڈیز'] };
+export const teamName = (c) => (lang === 'ur' ? TEAMS[c][0] : FRANCHISES[c].name);
+export const teamShort = (c) => (lang === 'ur' ? TEAMS[c][1] : FRANCHISES[c].short);
+export const playerName = (p) => (lang === 'ur' ? NAMES_UR[p.name] ?? p.name : p.name);
+const UR_WORDS = {
+  Batter: 'بیٹر', 'Wicket-keeper': 'وکٹ کیپر', 'All-rounder': 'آل راؤنڈر', 'Fast bowler': 'فاسٹ بولر', Spinner: 'اسپنر',
+  Batters: 'بیٹرز', 'Wicket-keepers': 'وکٹ کیپرز', 'All-rounders': 'آل راؤنڈرز', 'Fast bowlers': 'فاسٹ بولرز', Spinners: 'اسپنرز', Marquee: 'مارکی', 'Accelerated round': 'ایکسلریٹڈ راؤنڈ',
+  Platinum: 'پلاٹینم', Diamond: 'ڈائمنڈ', Gold: 'گولڈ', Silver: 'سلور',
+  Pakistan: 'پاکستان', England: 'انگلینڈ', Zimbabwe: 'زمبابوے', USA: 'امریکا', Australia: 'آسٹریلیا', Bangladesh: 'بنگلہ دیش', 'New Zealand': 'نیوزی لینڈ', 'West Indies': 'ویسٹ انڈیز', 'South Africa': 'جنوبی افریقہ', 'Sri Lanka': 'سری لنکا', UAE: 'یو اے ای', Nepal: 'نیپال',
+};
+/** Role, country, category or set name, with an optional number at the end. */
+export const word = (w) => (lang === 'ur' ? w.replace(/^(.*?)( \d+)?$/, (_, a, n) => (UR_WORDS[a] ?? a) + (n ?? '')) : w);
+export const role = (p) => word(ROLE[p.role]);
+export const country = (p) => word(COUNTRY[p.country]);

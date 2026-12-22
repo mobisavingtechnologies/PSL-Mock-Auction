@@ -1,6 +1,6 @@
 # Aik Do Teen
 
-Roman Urdu mock cricket auction. Unofficial fan game, points only. Real franchise names and colours, with badges drawn for this game.
+Mock cricket auction in Roman Urdu (default), Urdu and English. Unofficial fan game, points only. Real franchise names and colours, with badges drawn for this game.
 
 - `npm start` opens it on http://127.0.0.1:4321 (no install needed, Node 20+)
 - `npm test` runs all tests
@@ -22,7 +22,26 @@ The free plan sleeps after 15 quiet minutes and takes about a minute to wake. Ch
 
 - `public/players.js`: players and prices
 - `public/franchises.js`: franchise names, colours and badges. Official artwork needs the franchise's permission; see the note in the file
-- `public/lines.js`: everything the auctioneer says
+- `public/psl12.js`: PSL 12 signings and retentions (see below)
+- `public/stats.js`: T20 totals used for ratings. Contains information from [Cricsheet](https://cricsheet.org), available under the [ODC-BY](https://opendatacommons.org/licenses/by/1-0/) licence. Keep the credit on the home screen
+- `public/i18n.js`: all screen text, one column per language; `names-ur.js` has player names in Urdu
+- `public/lines.js`, `lines-ur.js`, `lines-en.js`: everything the auctioneer says, the reactions and the season reports
+- `public/season.js`, `public/daily.js`: make-believe season and the daily challenge
+- `public/card.js`: the squad picture
+- `public/voice.js`: list of your own auctioneer recordings
 - `public/engine.js`: auction rules and computer bidders
-- `public/app.js`: screens, sound and the squad card
+- `public/app.js`: screens and sound
 - `server.js`: friend rooms
+
+## When the PSL 12 retentions are announced
+
+1. In `public/psl12.js`, list every kept player under `RETAINED`, spelled as in `players.js`. Put a fee in `FEES` where it differs from the PSL 11 price (in lakh).
+2. Update `UPDATED`, set `FINAL` to `true` and run `npm test`. The choosing screen then disappears.
+
+Simplified for now: squad of 13, 6 overseas, and no rule about releasing a top-price player. The PCB has not published every PSL 12 rule.
+
+## Add a recorded voice
+
+1. Record short clips on a phone in a quiet room: "Aik baar", "Do baar", "Teen baar", "Sold!", "Unsold", a set opening and a "Mubarak" for a win.
+2. Save them as mp3, m4a or ogg in `public/voice/` with names made of letters, digits and dashes.
+3. List them in `public/voice.js`. Record them yourself, or ask the speaker for permission.

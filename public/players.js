@@ -1,4 +1,6 @@
-// name | country | role | 2026 price (lakh) | 2026 base (lakh) | PSL 11 franchise
+import { STATS } from './stats.js';
+
+// name | country | role | 2026 price (lakh) | 2026 base (lakh) | PSL 11 franchise (the last one played for, from match records)
 // Prices: Wikipedia, "2026 Pakistan Super League personnel signings and auction".
 // Retained and directly signed players had no auction base, so theirs is set from their price.
 // Roles are hand-entered. Roles: B batter, W keeper, A all-rounder, F fast bowler, S spinner.
@@ -15,13 +17,13 @@ Hassan Ali|PAK|F|476|420|KK
 Usman Khan|PAK|W|462|420|HK
 Sufiyan Muqeem|PAK|S|440|420|PZ
 Hassan Nawaz|PAK|B|392|220|QG
-Salman Mirza|PAK|F|392|220|MS
+Salman Mirza|PAK|F|392|220|IU
 Khushdil Shah|PAK|A|336|220|KK
 Abbas Afridi|PAK|F|308|220|KK
 Sam Billings|ENG|W|308|220|RP
 Sikandar Raza|ZIM|A|280|220|LQ
 Abdul Samad|PAK|B|280|220|PZ
-Ahmed Daniyal|PAK|F|224|220|MS
+Ahmed Daniyal|PAK|F|224|220|QG
 Abdullah Shafique|PAK|B|220|220|LQ
 Akif Javed|PAK|F|196|110|HK
 Ali Raza|PAK|F|196|110|PZ
@@ -29,7 +31,7 @@ Andries Gous|USA|W|140|110|IU
 Salman Irshad|PAK|F|120|110|IU
 Zaman Khan|PAK|F|112|110|RP
 Shamyl Hussain|PAK|B|84|60|QG
-Saad Masood|PAK|A|84|60|MS
+Saad Masood|PAK|A|84|60|RP
 Mohammad Naeem|PAK|B|70|60|LQ
 Saad Baig|PAK|W|60|60|KK
 Yasir Khan|PAK|B|60|60|RP
@@ -50,9 +52,9 @@ Azam Khan|PAK|W|365|110|KK
 Sahibzada Farhan|PAK|B|570|420|MS
 Rishad Hossain|BAN|S|110|110|RP
 Mehran Mumtaz|PAK|S|120|60|IU
-Faisal Akram|PAK|S|125|110|QG
+Faisal Akram|PAK|S|125|110|MS
 Aamir Jamal|PAK|A|190|110|PZ
-Arafat Minhas|PAK|A|110|110|QG
+Arafat Minhas|PAK|A|110|110|MS
 Usama Mir|PAK|S|350|220|LQ
 Jahandad Khan|PAK|A|250|110|QG
 Salman Ali Agha|PAK|A|585|420|KK
@@ -69,7 +71,7 @@ Haseebullah Khan|PAK|W|110|110|LQ
 Irfan Khan Niazi|PAK|B|290|110|HK
 Mark Chapman|NZ|B|700|420|IU
 Ashton Turner|AUS|A|420|420|MS
-Mohammad Wasim Jr.|PAK|F|410|220|IU
+Mohammad Wasim Jr.|PAK|F|410|220|MS
 Mir Hamza|PAK|F|240|110|KK
 Adam Zampa|AUS|S|450|420|KK
 Peter Siddle|AUS|F|250|220|MS
@@ -106,7 +108,7 @@ Haider Ali|PAK|B|150|60|IU
 Hussain Talat|PAK|A|78|60|LQ
 Ihsanullah|PAK|F|105|60|KK
 Kamran Ghulam|PAK|B|65|60|RP
-Mohammad Hasnain|PAK|F|78|60|LQ
+Mohammad Hasnain|PAK|F|78|60|IU
 Sharjeel Khan|PAK|B|60|60|HK
 Tayyab Tahir|PAK|B|60|60|LQ
 Dipendra Singh Airee|NEP|A|60|60|IU
@@ -115,13 +117,39 @@ Hunain Shah|PAK|F|60|60|HK
 Shahzaib Khan|PAK|B|60|60|RP
 Tom Curran|ENG|A|420|420|QG
 Gudakesh Motie|WI|S|110|110|LQ
-Mirza Tahir Baig|PAK|B|60|60|PZ`;
+Mirza Tahir Baig|PAK|B|60|60|PZ
+Matthew Short|AUS|A|915|420|RP|12
+Lockie Ferguson|NZ|F|763|420|QG|12
+Matt Henry|NZ|F|707|420|IU|12
+Kamindu Mendis|SL|A|638|420|LQ|12
+Adil Rashid|ENG|S|620|420|KK|12
+Lance Morris|AUS|F|550|420|MS|12`;
+
+/** Price and rating on one scale: 60 lakh is 60, 14 crore is 95. */
+const fromPrice = (v) => 60 + 35 * Math.log(v / 60) / Math.log(1400 / 60);
+const toPrice = (r) => 60 * (1400 / 60) ** ((r - 60) / 35);
+const clamp = (v) => Math.max(60, Math.min(95, v));
+
+// STATS holds T20 totals since 2023: matches, runs, balls faced, outs, balls bowled, runs given, wickets.
+// Small samples are pulled towards an average player, then towards the PSL 11 price.
+function rate(role, value, s) {
+  const price = clamp(fromPrice(value));
+  if (!s) return Math.round(price);
+  const [, runs, balls, outs, bowled, given, wickets] = s;
+  const sr = (runs + 187) / (balls + 150) * 100, avg = (runs + 176) / (outs + 8);
+  const econ = (given + 280) / (bowled + 200) * 6, strike = (wickets + 9.6) / (bowled + 200) * 24;
+  const bat = (sr - 125) / 14 + (avg - 22) / 7, bowl = (8.4 - econ) / 0.7 + (strike - 1.15) / 0.28;
+  const skill = role === 'A' ? Math.max(bat, bowl) * 0.6 + Math.min(bat, bowl) * 0.3 + 1.1 : role === 'F' || role === 'S' ? bowl : bat + (role === 'W' ? 0.3 : 0);
+  const seen = role === 'A' ? balls + bowled : role === 'F' || role === 'S' ? bowled : balls;
+  const trust = 0.75 * seen / (seen + 250);
+  return Math.round(clamp(clamp(76 + skill * 4.2) * trust + price * (1 - trust)));
+}
 
 export const PLAYERS = RAW.trim().split('\n').map((line, id) => {
-  const [name, country, role, value, base, club] = line.split('|');
-  const v = +value;
-  return { id, name, country, role, club, value: v, base: +base,
-    rating: Math.round(60 + 35 * Math.log(v / 60) / Math.log(1400 / 60)) };
+  const [name, country, role, v, base, club, only] = line.split('|'), value = +v, stats = STATS[name] ?? null;
+  const rating = rate(role, value, stats);
+  // worth: what computer teams think a player should cost
+  return { id, name, country, role, club, value, base: +base, stats, rating, worth: Math.round(value * 0.6 + toPrice(rating) * 0.4), psl12: only === '12' };
 });
 
 export const ROLE = { B: 'Batter', W: 'Wicket-keeper', A: 'All-rounder', F: 'Fast bowler', S: 'Spinner' };

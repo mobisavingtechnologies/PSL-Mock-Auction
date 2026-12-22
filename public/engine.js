@@ -2,18 +2,30 @@
 // All money is in lakh. State is plain JSON so it can be saved.
 import { PLAYERS } from './players.js';
 import { CLUBS } from './franchises.js';
+import * as PSL12 from './psl12.js';
 
 export const MODES = {
   quick: { teams: 4, squad: 7, purse: 2800, overseas: 3, pool: { 420: 13, 220: 9, 110: 10, 60: 10 },
     need: { keeper: 1, bat: 2, bowl: 2 } },
   full: { teams: 8, squad: 11, purse: 4500, overseas: 4, pool: null,
     need: { keeper: 1, bat: 3, bowl: 4 } },
+  // PSL 12: keep some of your PSL 11 squad, then fill the gaps.
+  psl12: { teams: 8, squad: 13, purse: 5050, overseas: 6, pool: null, need: { keeper: 1, bat: 4, bowl: 4 }, retain: true },
 };
+/** Bid clock speeds the host can choose. */
+export const PACE = { fast: 0.6, normal: 1, slow: 1.7 };
 export const MIN_PRICE = 60;
-const OPEN_MS = 11000, BID_MS = 8000, FAST_MS = 1300, PAUSE_MS = 3200, FAST_PAUSE_MS = 1300, INTRO_MS = 5000, FAST_INTRO_MS = 2000;
+const OPEN_MS = 11000, BID_MS = 8000, FAST_MS = 1300, PAUSE_MS = 3200, FAST_PAUSE_MS = 1300, INTRO_MS = 5000, FAST_INTRO_MS = 2000, RETAIN_MS = 120000;
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Seeded random numbers, kept in the game itself, so a daily challenge is the same for everyone. */
+function rnd(g) {
+  g.rs = (g.rs + 0x6D2B79F5) | 0;
+  let t = Math.imul(g.rs ^ (g.rs >>> 15), 1 | g.rs);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const pick = (g, a) => a[Math.floor(rnd(g) * a.length)];
+const shuffle = (g, a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd(g) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const player = (id) => PLAYERS[id];
 
 /** Minimum raises used in the PSL 11 auction: 2.5, 5, 10 and 15 lakh. */
@@ -29,6 +41,7 @@ export const maxBid = (g, t) => (slotsLeft(g, t) ? t.purse - MIN_PRICE * (slotsL
 
 export function whyNot(g, ti) {
   const t = g.teams[ti];
+  if (g.frozen) return 'paused';
   if (g.phase !== 'bidding') return 'wait';
   if (!slotsLeft(g, t)) return 'full';
   if (g.lot.leader === ti) return 'leading';
@@ -60,11 +73,11 @@ export function score(g, t) {
   return Math.max(0, Math.round((avg - gaps * 3) * 10) / 10);
 }
 
-function buildPool(mode) {
+function buildPool(g, mode) {
   const quota = MODES[mode].pool;
   for (;;) {
     const lots = [420, 220, 110, 60].flatMap((base) => {
-      const tier = shuffle(PLAYERS.filter((p) => p.base === base));
+      const tier = shuffle(g, PLAYERS.filter((p) => p.base === base && !p.psl12));
       return quota ? tier.slice(0, quota[base]) : tier;
     });
     // Enough keepers for every team, and enough local players to fill every squad.
@@ -88,33 +101,94 @@ function buildSets(mode, ids) {
 }
 
 /** humans: [{name, club}]. Computer teams take the remaining cities. */
-export function createGame(mode, humans, now) {
+export function createGame(mode, humans, now, { seed = Math.floor(Math.random() * 2 ** 32), pace = 'normal' } = {}) {
   const m = MODES[mode];
+  const g = { mode, pace, rs: seed | 0 };
   const taken = humans.map((h) => h.club);
-  const free = shuffle(CLUBS.filter((c) => !taken.includes(c)));
+  const free = shuffle(g, CLUBS.filter((c) => !taken.includes(c)));
   const teams = [...humans.map((h) => ({ ...h, bot: false })), ...free.slice(0, m.teams - humans.length).map((club) => ({ name: 'Computer', club, bot: true }))]
-    .map((t) => ({ ...t, purse: m.purse, squad: [], away: false }));
-  const sets = buildSets(mode, buildPool(mode));
-  const queue = sets.flatMap((s) => shuffle(s.ids)); // the order inside a set stays secret
-  for (const s of sets) s.ids.sort((a, b) => a - b);
-  const g = { mode, teams, sets, set: -1, queue, seen: [], unsold: [], round: 1, done: 0, total: 0, phase: 'intro', lot: null, last: null, log: [], seq: 0 };
+    .map((t) => ({ ...t, purse: m.retain ? PSL12.purse(t.club) : m.purse, squad: [], away: false }));
+  for (const t of teams) t.start = t.purse;
+  Object.assign(g, { teams, sets: [], set: -1, queue: [], seen: [], unsold: [], round: 1, done: 0, total: 0, phase: 'intro', lot: null, last: null, log: [], seq: 0 });
+  if (m.retain) startRetentions(g, now); else fillSets(g, buildPool(g, mode), now);
+  return g;
+}
+
+function fillSets(g, ids, now) {
+  g.sets = buildSets(g.mode, ids);
+  g.queue = g.sets.flatMap((s) => shuffle(g, s.ids)); // the order inside a set stays secret
+  for (const s of g.sets) s.ids.sort((a, b) => a - b);
   g.total = g.queue.length;
   openLot(g, now);
-  return g;
+}
+
+/* ---- PSL 12 retentions ---- */
+const byName = new Map(PLAYERS.map((p) => [p.name, p]));
+const fee = (p) => PSL12.FEES[p.name] ?? p.value;
+const keep = (t, p) => { t.squad.push({ id: p.id, price: fee(p), kept: true }); t.purse -= fee(p); };
+/** PSL 11 players a team may still choose to keep. */
+export const canRetain = (t) => PLAYERS.filter((p) => p.club === t.club && !p.psl12 && !t.squad.some((s) => s.id === p.id)).sort((a, b) => b.rating - a.rating);
+function startRetentions(g, now) {
+  for (const t of g.teams) for (const n of [PSL12.SIGNED[t.club], ...PSL12.RETAINED[t.club]]) if (n) keep(t, byName.get(n));
+  g.phase = 'retain'; g.resumeAt = now + RETAIN_MS;
+  for (const t of g.teams) t.ready = PSL12.FINAL;
+  if (PSL12.FINAL) return finishRetentions(g, now);
+  for (const t of g.teams.filter((x) => x.bot)) autoRetain(g, t);
+}
+/** Why this choice is not allowed, or null. */
+export function retainProblem(g, ti, ids) {
+  const t = g.teams[ti], options = new Set(canRetain(t).map((p) => p.id));
+  if (!Array.isArray(ids) || new Set(ids).size !== ids.length || !ids.every((id) => options.has(id))) return 'bad';
+  if (t.squad.length + ids.length > PSL12.MAX_KEEP) return 'many';
+  const cost = ids.reduce((s, id) => s + fee(player(id)), 0), left = MODES[g.mode].squad - t.squad.length - ids.length;
+  return t.purse - cost < MIN_PRICE * left ? 'purse' : null;
+}
+export function retain(g, ti, ids, now) {
+  if (g.phase !== 'retain' || g.teams[ti].ready || retainProblem(g, ti, ids)) return false;
+  for (const id of ids) keep(g.teams[ti], player(id));
+  g.teams[ti].ready = true; g.seq++;
+  if (g.teams.every((t) => t.ready)) finishRetentions(g, now);
+  return true;
+}
+function autoRetain(g, t) {
+  const target = PSL12.MAX_KEEP - Math.floor(rnd(g) * 3);
+  for (const p of canRetain(t)) {
+    if (t.squad.length >= target) break;
+    const left = MODES[g.mode].squad - t.squad.length - 1;
+    if (rnd(g) < 0.85 && t.purse - fee(p) > left * 190) keep(t, p);
+  }
+  t.ready = true;
+}
+function finishRetentions(g, now) {
+  const kept = new Set(g.teams.flatMap((t) => t.squad.map((s) => s.id)));
+  fillSets(g, PLAYERS.filter((p) => !p.psl12 && !kept.has(p.id)).map((p) => p.id), now);
+}
+
+/* ---- Host pause ---- */
+export function pause(g, on, now) {
+  if (g.phase === 'over' || !!g.frozen === on) return false;
+  if (on) g.frozen = now;
+  else {
+    const gap = now - g.frozen; g.frozen = 0;
+    if (g.resumeAt) g.resumeAt += gap;
+    if (g.lot) { g.lot.endsAt += gap; if (g.lot.botAt) g.lot.botAt += gap; }
+  }
+  g.seq++;
+  return true;
 }
 
 function openLot(g, now) {
   if (g.teams.every((t) => !slotsLeft(g, t))) return finish(g);
   if (!g.queue.length) {
     if (g.round === 1 && g.unsold.length) {
-      g.round = 2; g.queue = shuffle(g.unsold); g.unsold = []; g.seen = [];
+      g.round = 2; g.queue = shuffle(g, g.unsold); g.unsold = []; g.seen = [];
       g.sets.push({ code: 'ACC', name: 'Accelerated round', ids: [...g.queue].sort((a, b) => a - b) }); g.done = 0; g.total = g.queue.length;
     } else return finish(g);
   }
   const set = g.round === 2 ? g.sets.length - 1 : g.sets.findIndex((s) => s.ids.includes(g.queue[0]));
   if (set !== g.set) {
     g.set = set; g.phase = 'intro'; g.lot = null; g.seq++;
-    g.resumeAt = now + (isFast(g) ? FAST_INTRO_MS : INTRO_MS);
+    g.resumeAt = now + (isFast(g) ? FAST_INTRO_MS : INTRO_MS * PACE[g.pace]);
     return;
   }
   const id = g.queue.shift();
@@ -122,7 +196,7 @@ function openLot(g, now) {
   const p = player(id);
   g.done++; g.seq++;
   g.phase = 'bidding';
-  g.lot = { id, base: g.round === 2 ? MIN_PRICE : p.base, price: 0, leader: null, passed: [], bids: 0, history: [], jumped: false, limits: [], endsAt: now + OPEN_MS, botAt: 0, span: OPEN_MS };
+  g.lot = { id, base: g.round === 2 ? MIN_PRICE : p.base, price: 0, leader: null, passed: [], bids: 0, history: [], jumped: false, limits: [], endsAt: 0, botAt: 0, span: 0 };
   g.lot.limits = g.teams.map((t) => (t.bot ? botLimit(g, t, p) : 0));
   schedule(g, now, true);
 }
@@ -133,14 +207,14 @@ function botLimit(g, t, p) {
   if (!left) return 0;
   const money = g.teams.reduce((s, x) => s + x.purse, 0);
   const slots = g.teams.reduce((s, x) => s + slotsLeft(g, x), 0);
-  const upcoming = [p.id, ...g.queue].map((id) => player(id).value).sort((a, b) => b - a).slice(0, slots);
+  const upcoming = [p.id, ...g.queue].map((id) => player(id).worth).sort((a, b) => b - a).slice(0, slots);
   const heat = Math.min(1.7, Math.max(0.6, money / upcoming.reduce((a, b) => a + b, 0)));
   const gaps = missing(g, t);
   const wanted = (p.role === 'W' && gaps.keeper) || ('BWA'.includes(p.role) && gaps.bat) || ('FSA'.includes(p.role) && gaps.bowl);
   const forced = Object.values(gaps).reduce((a, b) => a + b, 0) >= left;
   let mult = wanted ? 1.12 : forced ? 0.35 : 0.9;
   if (p.role === 'W' && !gaps.keeper) mult *= 0.6;
-  const limit = p.value * heat * mult * (0.7 + Math.random() * 0.6);
+  const limit = p.worth * heat * mult * (0.7 + rnd(g) * 0.6);
   // Never put more than about 45% of the spare purse on one player.
   return Math.min(Math.max(limit, wanted && forced ? p.base : 0), Math.max(MIN_PRICE, maxBid(g, t) * (left <= 2 ? 1 : 0.45)));
 }
@@ -153,9 +227,9 @@ const willing = (g) => g.teams.map((t, i) => i).filter((i) => g.teams[i].bot && 
 
 function schedule(g, now, opening = false) {
   const fast = isFast(g);
-  const span = fast ? FAST_MS : opening ? OPEN_MS : BID_MS;
+  const span = fast ? FAST_MS : (opening ? OPEN_MS : BID_MS) * PACE[g.pace];
   g.lot.span = span; g.lot.endsAt = now + span;
-  g.lot.botAt = willing(g).length ? now + (fast ? 160 : (opening ? 1500 : 700) + Math.random() * 1700) : 0;
+  g.lot.botAt = willing(g).length ? now + (fast ? 160 : ((opening ? 1500 : 700) + rnd(g) * 1700) * PACE[g.pace]) : 0;
 }
 
 export function bid(g, ti, now, expected, jump = false) {
@@ -184,14 +258,19 @@ export function setAway(g, ti, away, now) {
 
 /** Moves the auction forward. Returns true when something changed. */
 export function tick(g, now) {
-  if (g.phase === 'over') return false;
+  if (g.phase === 'over' || g.frozen) return false;
+  if (g.phase === 'retain') {
+    if (now < g.resumeAt) return false;
+    for (const t of g.teams) t.ready = true; // out of time: keep only what is already confirmed
+    finishRetentions(g, now); return true;
+  }
   if (g.phase === 'pause' || g.phase === 'intro') { if (now < g.resumeAt) return false; openLot(g, now); return true; }
   if (g.lot.botAt && now >= g.lot.botAt) {
     const w = willing(g);
     g.lot.botAt = 0;
     if (w.length) {
-      const ti = pick(w), far = jumpPrice(g);
-      return bid(g, ti, now, undefined, far < g.lot.limits[ti] * 0.75 && far <= maxBid(g, g.teams[ti]) && Math.random() < 0.45);
+      const ti = pick(g, w), far = jumpPrice(g);
+      return bid(g, ti, now, undefined, far < g.lot.limits[ti] * 0.75 && far <= maxBid(g, g.teams[ti]) && rnd(g) < 0.45);
     }
   }
   if (now < g.lot.endsAt) return false;
@@ -206,7 +285,7 @@ function hammer(g, now) {
   else { g.teams[leader].purse -= price; g.teams[leader].squad.push({ id, price }); }
   g.last = { id, team: leader, price };
   g.log.unshift(g.last);
-  g.phase = 'pause'; g.resumeAt = now + (fast ? FAST_PAUSE_MS : PAUSE_MS); g.seq++;
+  g.phase = 'pause'; g.resumeAt = now + (fast ? FAST_PAUSE_MS : PAUSE_MS * PACE[g.pace]); g.seq++;
 }
 
 /** Short squads are completed with unsold players at the minimum price. */
@@ -227,7 +306,18 @@ function finish(g) {
       open = true;
     }
   }
-  g.unsold = left; g.queue = []; g.phase = 'over'; g.lot = null; g.seq++;
+  g.unsold = left; g.queue = []; g.phase = 'over'; g.lot = null; g.seasonSeed = Math.floor(rnd(g) * 2 ** 31); g.seq++;
+}
+
+/** The franchise's real PSL 11 squad, cut to the same size, scored the same way. */
+export function realSquad(g, club) {
+  const m = MODES[g.mode], all = PLAYERS.filter((p) => p.club === club && !p.psl12).sort((a, b) => b.rating - a.rating), t = { squad: [] };
+  const abroad = () => t.squad.filter((s) => player(s.id).country !== 'PAK').length;
+  const add = (p) => { if (!p || t.squad.length >= m.squad || t.squad.some((s) => s.id === p.id) || (p.country !== 'PAK' && abroad() >= m.overseas)) return; t.squad.push({ id: p.id, price: p.value }); };
+  add(all.find((p) => p.role === 'W'));
+  for (const roles of ['BWA', 'FSA']) for (const p of all.filter((x) => roles.includes(x.role)).slice(0, roles === 'BWA' ? m.need.bat : m.need.bowl)) add(p);
+  all.forEach(add);
+  return { squad: t.squad, score: score(g, t) };
 }
 
 export function standings(g) {
@@ -236,14 +326,18 @@ export function standings(g) {
 
 /** State that is safe to send to players: no computer limits, times as "ms left". */
 export function view(g, now) {
-  const { queue, resumeAt, ...rest } = g;
+  const { queue, resumeAt, rs, ...rest } = g; // rs would let someone predict the computer teams
+  const at = g.frozen || now;
   const v = { ...rest, log: g.log.slice(0, 12), fast: g.phase === 'bidding' && isFast(g) };
-  if (g.lot) { const { limits, botAt, endsAt, ...lot } = g.lot; v.lot = { ...lot, left: Math.max(0, endsAt - now) }; }
+  if (g.lot) { const { limits, botAt, endsAt, ...lot } = g.lot; v.lot = { ...lot, left: Math.max(0, endsAt - at) }; }
+  if (g.phase === 'retain') v.left = Math.max(0, resumeAt - at);
   return v;
 }
 
 /** Restart the clock after a saved game is loaded. */
 export function resume(g, now) {
+  if (g.frozen) return g;
+  if (g.phase === 'retain') g.resumeAt = now + RETAIN_MS;
   if (g.phase === 'bidding') schedule(g, now, g.lot.leader === null);
   if (g.phase === 'pause' || g.phase === 'intro') g.resumeAt = now + 1200;
   return g;

@@ -32,3 +32,12 @@ export const LINES = {
 };
 /** Short remarks from the team that was just outbid. */
 export const TALK = ['Abhi khel baaqi hai!', 'Aik minute, calculator kahan hai?', 'Itna? Socha nahi tha!', 'Hum aate hain wapas…', 'Coach se pooch lein zara.', 'Yeh hamara plan tha!', 'Chalo dekhte hain kitna dum hai.', 'Purse check karo jaldi!', 'Dil maange more…', 'Owner sahib ka phone aa raha hai.', 'Rehne dein? Nahi, ruko!', 'Yeh to apna larka tha!'];
+/** Quick reactions for friends. Every language needs the same eight, in the same order. */
+export const REACT = ['Pagal ho gaye ho?', 'Chai pee lo bhai!', 'Wah ji wah!', 'Rehne do yaar', 'Yeh hamara hai!', 'Himmat hai to barho!', 'Loot liya!', 'Ab rona mat!'];
+/** Season results. {w} winner, {l} loser, {n} margin, {p} batter, {r} runs, {q} bowler, {k} wickets. */
+export const MATCH = {
+  close: ['Saansein ruk gayi thin! {w} sirf {n} se jeet gaye.', 'Aakhri over ka drama! {w} ne {l} ko {n} se hara diya.', '{l} qareeb aa ke reh gaye. {w}, {n} se.'],
+  big: ['Aik tarfa muqabla! {w} ne {l} ko {n} se rond diya.', '{l} ka bura din. {w} ki {n} se jeet, {p} ke {r}.', '{w} ka toofan! {n} se jeet.'],
+  bat: ['{p} ke {r} runs, aur {w} {n} se kamyab.', '{p} ka balla bola: {r} runs! {w} ki jeet, {n} se.', '{r} runs {p} ke. {l} ke paas jawab nahi tha.'],
+  bowl: ['{q} ki {k} wickets! {w} {n} se jeet gaye.', '{q} ne {l} ki batting urha di: {k} wickets.', '{k} wickets {q} ke naam, match {w} ke naam.'],
+};

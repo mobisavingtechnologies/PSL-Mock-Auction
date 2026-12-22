@@ -7,9 +7,10 @@ import { pathToFileURL } from 'node:url';
 import * as E from './public/engine.js';
 import { CLUBS } from './public/franchises.js';
 
-const FILES = { '/': ['index.html', 'text/html'], '/style.css': ['style.css', 'text/css'], '/app.js': ['app.js', 'text/javascript'],
-  '/engine.js': ['engine.js', 'text/javascript'], '/players.js': ['players.js', 'text/javascript'], '/franchises.js': ['franchises.js', 'text/javascript'], '/lines.js': ['lines.js', 'text/javascript'],
-  '/icon.svg': ['icon.svg', 'image/svg+xml'] };
+const FILES = { '/': ['index.html', 'text/html'], '/style.css': ['style.css', 'text/css'], '/icon.svg': ['icon.svg', 'image/svg+xml'] };
+for (const f of ['app', 'card', 'engine', 'players', 'stats', 'franchises', 'psl12', 'season', 'daily', 'i18n', 'names-ur', 'lines', 'lines-ur', 'lines-en', 'voice']) FILES[`/${f}.js`] = [`${f}.js`, 'text/javascript'];
+const MEDIA = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg' };
+const REACTIONS = 8;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_ROOMS = 500, IDLE_MS = 20 * 60e3, AWAY_MS = 12e3;
 
@@ -38,7 +39,7 @@ export function createServer() {
     if (rooms.size >= MAX_ROOMS) throw new Refuse('busy', 503);
   }
 
-  const publicRoom = (r) => ({ code: r.code, mode: r.mode, max: E.MODES[r.mode].teams, started: !!r.game,
+  const publicRoom = (r) => ({ code: r.code, mode: r.mode, pace: r.pace, max: E.MODES[r.mode].teams, started: !!r.game,
     seats: r.seats.map((s) => ({ name: s.name, club: s.club, online: s.streams.size > 0 })) });
   function broadcast(r) {
     const now = Date.now();
@@ -67,11 +68,12 @@ export function createServer() {
   const api = {
     create(body) {
       if (!Object.hasOwn(E.MODES, body.mode)) throw new Refuse('mode');
+      const pace = Object.hasOwn(E.PACE, body.pace) ? body.pace : 'normal';
       const seat = newSeat(body);
       makeSpace();
       let code;
       do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
-      rooms.set(code, { code, mode: body.mode, seats: [seat], game: null, touched: Date.now() });
+      rooms.set(code, { code, mode: body.mode, pace, seats: [seat], game: null, touched: Date.now() });
       return { code, token: seat.token };
     },
     join(body) {
@@ -93,7 +95,7 @@ export function createServer() {
       if (body.type === 'start') {
         if (i !== 0) throw new Refuse('host-only', 403);
         if (r.game && r.game.phase !== 'over') throw new Refuse('started', 409);
-        r.game = E.createGame(r.mode, r.seats.map(({ name, club }) => ({ name, club })), now);
+        r.game = E.createGame(r.mode, r.seats.map(({ name, club }) => ({ name, club })), now, { pace: r.pace });
         r.seats.forEach((s, k) => { if (!s.streams.size) E.setAway(r.game, k, true, now); });
       } else if (body.type === 'leave') {
         for (const res of r.seats[i].streams) res.end();
@@ -103,6 +105,16 @@ export function createServer() {
       } else if (!r.game) throw new Refuse('not-started', 409);
       else if (body.type === 'bid') ok = Number.isFinite(body.price) && E.bid(r.game, i, now, body.price, body.jump === true);
       else if (body.type === 'pass') ok = E.pass(r.game, i, now);
+      else if (body.type === 'retain') ok = E.retain(r.game, i, body.ids, now);
+      else if (body.type === 'pause') { if (i !== 0) throw new Refuse('host-only', 403); ok = E.pause(r.game, body.on === true, now); }
+      else if (body.type === 'react') {
+        const seat = r.seats[i], n = body.n;
+        if (!Number.isInteger(n) || n < 0 || n >= REACTIONS || now - (seat.reacted ?? 0) < 1200) return { ok: false };
+        seat.reacted = now;
+        const msg = `event: react\ndata: ${JSON.stringify({ i, n })}\n\n`;
+        for (const s of r.seats) for (const res of s.streams) res.write(msg);
+        return { ok };
+      }
       else throw new Refuse('type');
       broadcast(r);
       return { ok };
@@ -118,6 +130,8 @@ export function createServer() {
       try {
         const before = r.game.seq;
         r.seats.forEach((s, i) => { if (!s.streams.size && now - s.lostAt > AWAY_MS) E.setAway(r.game, i, true, now); });
+        // Nobody else can restart a paused auction, so a missing host ends the break.
+        if (r.game.frozen && r.game.teams[0].away) E.pause(r.game, false, now);
         if (E.tick(r.game, now) || r.game.seq !== before) broadcast(r);
       } catch (e) { // one broken room must not take down the others
         console.error(e);
@@ -160,11 +174,11 @@ export function createServer() {
         limit(req, action);
         return json(200, api[action](await readBody(req)));
       }
-      const logo = /^\/(logos\/[A-Z]{2}\.(png|webp|svg))$/.exec(url.pathname);
-      const file = reads && (logo ? [logo[1], logo[2] === 'svg' ? 'image/svg+xml' : `image/${logo[2]}`] : Object.hasOwn(FILES, url.pathname) && FILES[url.pathname]);
+      const media = /^\/((?:logos|voice)\/[A-Za-z0-9-]+\.(png|webp|svg|mp3|m4a|ogg))$/.exec(url.pathname);
+      const file = reads && (media ? [media[1], MEDIA[media[2]]] : Object.hasOwn(FILES, url.pathname) && FILES[url.pathname]);
       if (!file) return json(404, { error: 'not-found' });
       const body = await readFile(new URL(`./public/${file[0]}`, import.meta.url)).catch((e) => { throw e.code === 'ENOENT' ? new Refuse('not-found', 404) : e; });
-      res.writeHead(200, { 'content-type': `${file[1]}; charset=utf-8`, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+      res.writeHead(200, { 'content-type': /^(image|audio)/.test(file[1]) ? file[1] : `${file[1]}; charset=utf-8`, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
         'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'self'" });
       res.end(body);
     } catch (e) {

@@ -20,7 +20,7 @@ export function check(g) {
   for (const t of g.teams) {
     assert.equal(t.squad.length, m.squad);
     assert.ok(E.overseasCount(t) <= m.overseas);
-    assert.equal(t.purse, m.purse - t.squad.reduce((s, x) => s + x.price, 0));
+    assert.equal(t.purse, t.start - t.squad.reduce((s, x) => s + x.price, 0));
     assert.ok(t.purse >= 0);
     for (const { id } of t.squad) { assert.ok(!seen.has(id), 'player sold twice'); seen.add(id); }
   }
