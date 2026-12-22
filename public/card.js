@@ -13,6 +13,7 @@ export async function squadCard(g, team, score, place) {
   const at = (px, w = 0) => (rtl ? W - px - w : px), flip = { left: 'right', right: 'left', center: 'center' };
   const text = (v, px, py, { size = 40, weight = 700, max = 900, align = 'left', fill = f.ink } = {}) => {
     const urdu = /[\u0600-\u06ff]/.test(v); if (urdu) { size *= 0.8; py -= size * 0.12; }
+    if ('lang' in x) x.lang = urdu ? 'ur' : 'en'; // otherwise Latin letters come out thin on an Urdu page
     do x.font = `${weight} ${size--}px ${urdu ? URDU : LATIN}`; while (x.measureText(v).width > max && size > 14);
     x.direction = urdu ? 'rtl' : 'ltr'; x.textAlign = rtl ? flip[align] : align; x.fillStyle = fill; x.fillText(v, at(px), py);
   };
@@ -34,6 +35,7 @@ export async function squadCard(g, team, score, place) {
   else {
     x.save(); x.translate(at(60, 175), 62); x.scale(1.75, 1.75);
     for (const s of crestShapes(f)) { x.globalAlpha = s.opacity ?? 1; x.fillStyle = s.fill; x.fill(new Path2D(s.d)); }
+    if ('lang' in x) x.lang = 'en';
     x.globalAlpha = 1; x.font = `700 32px ${LATIN}`; x.direction = 'ltr'; x.textAlign = 'center'; x.fillStyle = f.ink; x.fillText(team.club, 50, 74); x.restore();
   }
   text(teamName(team.club).toUpperCase(), 270, 158, { size: 96, max: 760 });

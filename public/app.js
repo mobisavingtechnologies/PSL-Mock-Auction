@@ -31,7 +31,7 @@ function crest(club, size = 40) {
   if (f.logo) return h('img', { src: `logos/${f.logo}`, alt: '', width: size, height: size, className: 'crest' });
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
   const add = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text) e.textContent = text; svg.append(e); };
-  svg.setAttribute('viewBox', '0 0 100 116'); svg.setAttribute('width', size * 0.862); svg.setAttribute('height', size); svg.setAttribute('class', 'crest'); svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('viewBox', '0 0 100 116'); svg.setAttribute('width', size * 0.862); svg.setAttribute('height', size); svg.setAttribute('class', 'crest'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('lang', 'en'); // on an Urdu page some phones draw Latin letters in a thin font
   for (const s of crestShapes(f)) add('path', { d: s.d, fill: s.fill, 'fill-opacity': s.opacity ?? 1 });
   add('text', { x: 50, y: 74, 'text-anchor': 'middle', 'font-size': 32, 'font-weight': 700, fill: f.ink, 'font-family': 'Bahnschrift, "Roboto Condensed", "Arial Narrow", sans-serif', direction: 'ltr' }, club);
   return svg;
@@ -242,7 +242,7 @@ function home() {
   const saved = store.get('me') ?? {};
   const invite = (new URLSearchParams(location.search).get('room') ?? '').slice(0, 5).toUpperCase();
   const name = h('input', { maxLength: 18, autocomplete: 'nickname', value: saved.name ?? '', placeholder: t('nameHint'), oninput: () => store.set('me', { ...store.get('me'), name: name.value }) });
-  const code = h('input', { maxLength: 5, value: invite, autocomplete: 'off', placeholder: 'ABCDE', dir: 'ltr' });
+  const code = h('input', { maxLength: 5, value: invite, autocomplete: 'off', placeholder: 'ABCDE', dir: 'ltr', lang: 'en' });
   const radio = (group, value, checked, ...label) => h('label', { className: 'choice' }, h('input', { type: 'radio', name: group, value, checked }), h('span', {}, ...label));
   const club = CLUBS.includes(saved.club) ? saved.club : CLUBS[Math.floor(Math.random() * CLUBS.length)], mode = E.MODES[saved.mode] ? saved.mode : 'quick';
   const form = h('form', { className: 'card form' },
@@ -304,7 +304,7 @@ function lobby() {
   const r = session.room, host = session.me === 0;
   mounted = null;
   mount('lobby', h('div', { className: 'home' },
-    h('div', {}, h('h1', {}, t('invite')), h('p', { className: 'lead' }, t('sendCode')), h('p', { className: 'code', dir: 'ltr' }, r.code)),
+    h('div', {}, h('h1', {}, t('invite')), h('p', { className: 'lead' }, t('sendCode')), h('p', { className: 'code', dir: 'ltr', lang: 'en' }, r.code)),
     h('button', { className: 'tonal', onclick: () => share(t('inviteText', { code: r.code }), `${location.origin}${location.pathname}?room=${r.code}`) }, t('shareLink')),
     h('div', { className: 'card' }, h('p', { className: 'soft' }, `${t(r.mode)}. ${t('pace')}: ${t(r.pace)}`), h('ul', { className: 'list' }, r.seats.map((s, i) => h('li', {}, crest(s.club, 40), h('span', { className: 'grow' }, h('strong', {}, s.name), i === session.me ? ` (${t('you')})` : ''), h('span', { className: 'soft' }, s.online ? teamName(s.club) : t('away'))))),
       h('p', { className: 'soft small' }, t('seats', { a: r.seats.length, b: r.max }))),
