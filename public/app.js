@@ -4,7 +4,7 @@ import { t, money, paid, dearest, word, role, country, teamName, teamShort, play
 import * as E from './engine.js';
 import * as PSL12 from './psl12.js';
 import { playSeason } from './season.js';
-import { today, record, streakNow, mark } from './daily.js';
+import { today, record, recordFor, streakNow, mark } from './daily.js';
 import { squadCard } from './card.js';
 import { VOICE } from './voice.js';
 
@@ -40,6 +40,10 @@ const P = (id) => PLAYERS[id], PN = (id) => playerName(PLAYERS[id]);
 const sep = () => (getLang() === 'ur' ? '، ' : ', ');
 const who = (team) => (team.bot ? t('computer') : team.name);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
+/** This tab's seat in a friend room. Blocked storage must never stop someone playing or leaving. */
+const seatStore = { get() { try { return JSON.parse(sessionStorage.getItem('seat')); } catch { return null; } }, set(v) { try { v ? sessionStorage.setItem('seat', JSON.stringify(v)) : sessionStorage.removeItem('seat'); } catch { /* private mode */ } } };
+/** The time, but steady: it does not jump when the phone corrects its clock, which could otherwise hang a bid timer. */
+const steady = () => performance.timeOrigin + performance.now();
 const buzz = (ms) => { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); };
 
 /* Sound: short synthesised knocks, so there are no files to load. */
@@ -47,11 +51,14 @@ let audio = null;
 const soundOn = () => store.get('sound') !== false;
 function tone(freq, length, { type = 'sine', volume = 0.15, delay = 0, drop = 1 } = {}) {
   if (!soundOn() || !navigator.userActivation?.hasBeenActive) return;
+  try {
   audio ??= new AudioContext();
+  if (audio.state !== 'running') audio.resume().catch(() => {}); // phones suspend sound after a call or a locked screen
   const t = audio.currentTime + delay, o = audio.createOscillator(), v = audio.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * drop, t + length);
   v.gain.setValueAtTime(volume, t); v.gain.exponentialRampToValueAtTime(0.001, t + length);
   o.connect(v).connect(audio.destination); o.start(t); o.stop(t + length);
+  } catch { /* no sound is better than a stopped auction */ }
 }
 const sfx = {
   bid: () => tone(620, 0.09, { type: 'triangle', volume: 0.1 }),
@@ -83,15 +90,16 @@ function segment(label, options, value, onpick, name = label) {
   return h('fieldset', { className: 'segment' }, h('legend', {}, label), h('div', { className: 'seg-row' }, options.map(([v, text]) => h('label', { className: 'choice' }, h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => onpick?.(v) }), h('span', {}, text)))));
 }
 function pickLang(l) {
+  const was = mounted;
   store.set('lang', l); setLang(l); paintTop(); keepFont();
   mounted = null; seen = {};
-  if (!session) home(); else if (session.game) render(); else if (session.room) lobby();
+  if (!session) home(); else if (was === 'season') season(); else if (session.game) render(); else if (session.room) lobby();
 }
 const langSegment = (after) => segment(t('language'), Object.entries(LANGS), getLang(), (l) => { pickLang(l); after?.(); }, 'lang');
 function settings(focus) {
   const slide = document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   openSheet(h('h2', { id: 'sheet-title' }, t('settings')), h('div', { className: 'stack' }, langSegment(() => settings('lang')),
-    segment(t('theme'), ['system', 'light', 'dark'].map((v) => [v, t(v)]), store.get('theme') ?? 'system', (v) => { store.set('theme', v); slide ? document.startViewTransition(paintTheme) : paintTheme(); }),
+    segment(t('theme'), ['system', 'light', 'dark'].map((v) => [v, t(v)]), store.get('theme') ?? 'system', (v) => { store.set('theme', v); slide ? document.startViewTransition(paintTheme).ready.catch(() => {}) : paintTheme(); }),
     segment(t('sound'), [['on', t('on')], ['off', t('off')]], soundOn() ? 'on' : 'off', (v) => { store.set('sound', v === 'on'); sfx.bid(); })));
   if (focus) $(`#sheet input[name=${focus}]:checked`)?.focus();
 }
@@ -137,23 +145,40 @@ function show(game) {
   }
   render();
 }
-function render() { const { phase } = session.game; if (phase === 'over') results(); else if (phase === 'retain') retentions(); else auction(); }
+let shownEnd = null;
+function render() { const { phase } = session.game; if (phase === 'over') {
+  // A friend leaving also sends an update; it must not close the season page or scroll the results to the top.
+  if (!(['results', 'season'].includes(mounted) && shownEnd === session.game.seasonSeed)) results();
+} else if (phase === 'retain') retentions(); else auction(); }
 function startSolo(mode, human, saved, options = {}) {
-  const g = saved ? E.resume(saved, Date.now()) : E.createGame(mode, [human], Date.now(), options);
+  const g = saved ? E.resume(saved, steady()) : E.createGame(mode, [human], steady(), options);
+  if (g.phase === 'retain' && g.frozen) E.pause(g, false, steady()); // that screen has no Continue button
   if (options.daily) g.daily = options.daily;
-  const push = () => { store.set('solo3', g.phase === 'over' ? null : g); show(E.view(g, Date.now())); };
+  const push = () => { store.set('solo3', g.phase === 'over' ? null : g); show(E.view(g, steady())); };
   session = { solo: true, me: 0,
     act(type, x) {
-      const now = Date.now();
+      const now = steady();
       const ok = type === 'retain' ? E.retain(g, 0, x.ids, now) : type === 'pause' ? E.pause(g, x.on, now) : type === 'pass' ? E.pass(g, 0, now) : type === 'golden' ? E.golden(g, 0, now, x.price) : E.bid(g, 0, now);
       if (ok) push();
     },
     leave() { clearInterval(soloTimer); store.set('solo3', null); },
     again: () => (g.daily ? startDaily(g.teams[0].name) : startSolo(g.mode, { name: g.teams[0].name, club: g.teams[0].club }, null, { pace: g.pace })) };
   clearInterval(soloTimer);
-  soloTimer = setInterval(() => { if (E.tick(g, Date.now())) { push(); if (g.phase === 'over') clearInterval(soloTimer); } }, 100);
-  mounted = null; push();
+  mounted = null; push(); // before the timer, so a damaged saved game fails once and not ten times a second
+  soloTimer = setInterval(() => {
+    try { if (E.tick(g, steady())) { push(); if (g.phase === 'over') clearInterval(soloTimer); } }
+    catch (e) { console.error(e); dropGame(); toast(t('oops')); }
+  }, 100);
 }
+/** Gives up on a game that cannot continue and goes back to the start. */
+function dropGame() { clearInterval(soloTimer); store.set('solo3', null); session = null; $('#sheet').close(); home(); }
+/* A solo auction waits while the phone is locked or another app is open, so no players are missed. */
+document.addEventListener('visibilitychange', () => {
+  const g = session?.solo && session.game;
+  if (!g || g.phase === 'over') return;
+  if (document.hidden) session.act('pause', { on: true });
+  else if (g.phase === 'retain') session.act('pause', { on: false });
+});
 function startDaily(name) { const d = today(); startSolo('quick', { name, club: d.club }, null, { seed: d.seed, daily: d.number }); }
 
 const ERRORS = ['no-room', 'no-seat', 'started', 'room-full', 'club-taken', 'slow-down', 'busy'];
@@ -166,14 +191,14 @@ async function api(path, body) {
   return data;
 }
 function enterRoom(seat) {
-  sessionStorage.setItem('seat', JSON.stringify(seat));
+  seatStore.set(seat);
   history.replaceState(null, '', './');
   let stream, lost = false, retry = 0;
   // Free hosts sleep when no requests arrive, and an open stream may not count as one.
   const awake = setInterval(() => { if (session !== mine) return clearInterval(awake); api('act', { ...seat, type: 'check' }).catch(() => {}); }, 4 * 60e3);
   const act = (type, x) => api('act', { ...seat, ...x, type: type === 'golden' ? 'bid' : type, golden: type === 'golden', price: type === 'bid' ? E.nextPrice(session.game) : x?.price })
     .then((r) => { if (!r.ok && (type === 'bid' || type === 'golden')) toast(t('tooLate')); }).catch((e) => toast(e.message));
-  session = { me: 0, act, leave() { clearTimeout(retry); stream.close(); sessionStorage.removeItem('seat'); api('act', { ...seat, type: 'leave' }).catch(() => {}); }, again: () => act('start') };
+  session = { me: 0, act, leave() { clearTimeout(retry); stream.close(); seatStore.set(null); api('act', { ...seat, type: 'leave' }).catch(() => {}); }, again: () => act('start') };
   const mine = session;
   const onmessage = (e) => {
     if (session !== mine) return;
@@ -192,7 +217,7 @@ function enterRoom(seat) {
   async function reconnect() {
     const status = await fetch('api/act', { method: 'POST', body: JSON.stringify({ ...seat, type: 'check' }) }).then((r) => r.status).catch(() => 0);
     if (session !== mine) return;
-    if (status === 404 || status === 403) { sessionStorage.removeItem('seat'); session = null; home(); toast(t('closed')); }
+    if (status === 404 || status === 403) { seatStore.set(null); session = null; home(); toast(t('closed')); }
     else if (status === 200) connect();
     else retry = setTimeout(reconnect, 3000);
   }
@@ -225,7 +250,7 @@ function installRow() {
   const row = h('section', { className: 'card install' }, h('img', { src: 'icon-192.png', alt: '', width: 48, height: 48 }), h('div', { className: 'grow' }, h('h2', {}, t('install')), h('p', { className: 'soft small' }, t('installInfo'))),
     h('button', { type: 'button', className: 'tonal', onclick: async () => {
       if (!installPrompt) return openSheet(h('h2', { id: 'sheet-title' }, t('install')), h('ol', { className: 'steps' }, ['ios1', 'ios2', 'ios3'].map((k) => h('li', {}, t(k)))));
-      const p = installPrompt; installPrompt = null; showInstall(); await p.prompt();
+      const p = installPrompt; installPrompt = null; showInstall(); await p.prompt().catch(() => {});
     } }, t('installDo')));
   showInstall = () => { row.hidden = installed() || !(installPrompt || isApple); }; showInstall();
   return row;
@@ -306,7 +331,7 @@ const share = async (text, url) => {
 /** The first try of the day as a short message for a group chat. */
 const shareDaily = (r) => share([`Aik Do Teen: ${t('daily', { n: r.number })}`, `${teamName(r.club)}: ${r.score} (${t('dailyPlace', { a: r.place, b: r.teams })})`, r.marks, r.streak > 1 && `🔥 ${t('streak', { n: r.streak })}`, t('beatMe')].filter(Boolean).join('\n'), `${location.origin}${location.pathname}?daily`);
 function lobby() {
-  const r = session.room, host = session.me === 0;
+  const r = session.room, host = session.me === 0, y = mounted === 'lobby' ? scrollY : 0;
   mounted = null;
   mount('lobby', h('div', { className: 'home' },
     h('div', {}, h('h1', {}, t('invite')), h('p', { className: 'lead' }, t('sendCode')), h('p', { className: 'code', dir: 'ltr', lang: 'en' }, r.code)),
@@ -314,6 +339,7 @@ function lobby() {
     h('div', { className: 'card' }, h('p', { className: 'soft' }, `${t(r.mode)}. ${t('pace')}: ${t(r.pace)}`), h('ul', { className: 'list' }, r.seats.map((s, i) => h('li', {}, crest(s.club, 40), h('span', { className: 'grow' }, h('strong', {}, s.name), i === session.me ? ` (${t('you')})` : ''), h('span', { className: 'soft' }, s.online ? teamName(s.club) : t('away'))))),
       h('p', { className: 'soft small' }, t('seats', { a: r.seats.length, b: r.max }))),
     host ? h('button', { className: 'primary', onclick: () => session.act('start') }, t('start')) : h('p', { className: 'soft' }, t('waitHost', { name: r.seats[0].name }))));
+  if (y) scrollTo(0, y);
 }
 
 /* PSL 12: choose who to keep before the auction. */
@@ -504,13 +530,13 @@ function results() {
   const g = session.game, table = E.standings(g), place = table.findIndex((r) => r.i === session.me) + 1, me = g.teams[session.me], score = table[place - 1].score;
   const bought = me.squad.filter((s) => !s.auto && !s.kept);
   const deal = [...bought].sort((a, b) => P(b.id).worth / b.price - P(a.id).worth / a.price)[0], top = [...bought].sort((a, b) => b.price - a.price)[0];
-  mounted = null; $('#sheet').close();
-  const kept = g.daily ? store.get('daily') : null, daily = kept?.number === g.daily && kept.marks ? kept : null;
+  mounted = null; shownEnd = g.seasonSeed; $('#sheet').close();
+  const daily = recordFor(g, store.get('daily'));
   const text = `${g.daily ? `Aik Do Teen ${t('daily', { n: g.daily })}\n` : ''}${t('shareText', { t: teamName(me.club), r: score.toFixed(1), p: `${place}/${g.teams.length}` })}\n${me.squad.map((s) => `${PN(s.id)} (${paid(s)})`).join('\n')}`;
   const tile = (title, s) => s && h('div', { className: 'card' }, h('h2', {}, title), h('p', { className: 'big' }, PN(s.id)), h('p', { className: 'soft' }, t('before', { x: money(s.price), y: money(P(s.id).value) })));
   const real = E.realSquad(g, me.club).score, a = score.toFixed(1), b = real.toFixed(1);
   const preview = h('div', { className: 'preview' }), drawn = squadCard(g, me, score, place);
-  drawn.then((c) => { c.setAttribute('role', 'img'); c.setAttribute('aria-label', t('cardOf', { n: me.name })); preview.replaceChildren(c); });
+  drawn.then((c) => { c.setAttribute('role', 'img'); c.setAttribute('aria-label', t('cardOf', { n: me.name })); preview.replaceChildren(c); }).catch((e) => { console.error(e); preview.hidden = true; });
   mount('results', h('div', { className: 'results enter' }, h('div', {}, h('h1', {}, place === 1 ? t('first') : t(place <= 3 ? 'good' : 'low', { n: place })), daily ? h('div', { className: 'result-day' }, h('p', { className: 'lead' }, t('dailyFirst', { n: daily.score })), h('p', { className: 'marks', role: 'img', 'aria-label': t('marks') }, daily.marks), h('p', { className: 'soft small' }, t('marks')), daily.streak > 1 ? h('p', { className: 'lead' }, `🔥 ${t('streak', { n: daily.streak })}`) : null) : null),
     h('div', { className: 'final' }, preview, h('div', { className: 'stack' },
       daily ? h('button', { className: 'primary', onclick: () => shareDaily(daily) }, t('shareDaily')) : null,
@@ -541,7 +567,9 @@ function season() {
 }
 
 async function shareCard(drawn, club) {
-  const canvas = await drawn, blob = await new Promise((r) => canvas.toBlob(r, 'image/png')), file = new File([blob], `${F(club).name.toLowerCase().replaceAll(' ', '-')}-squad.png`, { type: 'image/png' });
+  const blob = await drawn.then((c) => new Promise((r) => c.toBlob(r, 'image/png'))).catch(() => null);
+  if (!blob) return toast(t('noShare')); // very low memory, or the picture could not be drawn
+  const file = new File([blob], `${F(club).name.toLowerCase().replaceAll(' ', '-')}-squad.png`, { type: 'image/png' });
   try {
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] });
   } catch (e) { if (e.name === 'AbortError') return; }
@@ -554,9 +582,9 @@ setLang(store.get('lang') ?? 'ru'); paintTop(); keepFont();
 // A sleeping server can take a minute to answer. Solo play does not need it, so do not wait long.
 const checked = checkOnline();
 await Promise.race([checked, new Promise((r) => setTimeout(r, 2500))]);
-const seat = (() => { try { return JSON.parse(sessionStorage.getItem('seat')); } catch { return null; } })();
+const seat = seatStore.get();
 const savedGame = store.get('solo3');
 if (seat && online === null) await checked;
 if (seat && online) enterRoom(seat);
-else if (savedGame?.teams && !new URLSearchParams(location.search).get('room')) { try { startSolo(savedGame.mode, null, savedGame); } catch { store.set('solo3', null); home(); } }
+else if (savedGame?.teams && !new URLSearchParams(location.search).get('room')) { try { startSolo(savedGame.mode, null, savedGame); } catch (e) { console.error(e); dropGame(); } }
 else home();

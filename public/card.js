@@ -20,7 +20,7 @@ export async function squadCard(g, team, score, place) {
     do x.font = `${weight} ${size--}px ${urdu ? URDU : LATIN}`; while (x.measureText(v).width > max && size > 14);
     x.direction = urdu ? 'rtl' : 'ltr'; x.textAlign = rtl ? flip[align] : align; x.fillStyle = fill; x.fillText(v, at(px), py);
   };
-  const box = (px, py, w, hh, r, fill, alpha = 1) => { x.globalAlpha = alpha; x.fillStyle = fill; x.beginPath(); x.roundRect(at(px, w), py, w, hh, r); x.fill(); x.globalAlpha = 1; };
+  const box = (px, py, w, hh, r, fill, alpha = 1) => { x.globalAlpha = alpha; x.fillStyle = fill; x.beginPath(); x.roundRect ? x.roundRect(at(px, w), py, w, hh, r) : x.rect(at(px, w), py, w, hh); x.fill(); x.globalAlpha = 1; };
   x.fillStyle = f.main; x.fillRect(0, 0, W, H);
   // franchise pattern
   x.save(); if (rtl) { x.translate(W, 0); x.scale(-1, 1); }

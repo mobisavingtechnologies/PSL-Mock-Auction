@@ -72,7 +72,7 @@ export function createServer() {
     });
   }
   function seatFor(code, token) {
-    const r = rooms.get(String(code).toUpperCase());
+    const r = rooms.get(typeof code === 'string' ? code.toUpperCase() : '');
     if (!r) throw new Refuse('no-room', 404);
     const i = r.seats.findIndex((s) => s.token === token);
     if (i < 0) throw new Refuse('no-seat', 403);
@@ -80,7 +80,7 @@ export function createServer() {
     return [r, i];
   }
   function newSeat(body) {
-    const name = String(body.name ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 18);
+    const name = (typeof body.name === 'string' ? body.name : '').replace(/[\p{C}]/gu, '').trim().slice(0, 18);
     if (!name) throw new Refuse('name');
     if (!CLUBS.includes(body.club)) throw new Refuse('club');
     return { name, club: body.club, token: randomBytes(16).toString('hex'), streams: new Set(), lostAt: Date.now() };
@@ -88,8 +88,8 @@ export function createServer() {
 
   const api = {
     create(body) {
-      if (!Object.hasOwn(E.MODES, body.mode)) throw new Refuse('mode');
-      const pace = Object.hasOwn(E.PACE, body.pace) ? body.pace : 'normal';
+      if (typeof body.mode !== 'string' || !Object.hasOwn(E.MODES, body.mode)) throw new Refuse('mode');
+      const pace = typeof body.pace === 'string' && Object.hasOwn(E.PACE, body.pace) ? body.pace : 'normal';
       const seat = newSeat(body);
       makeSpace();
       let code;
@@ -98,7 +98,7 @@ export function createServer() {
       return { code, token: seat.token };
     },
     join(body) {
-      const r = rooms.get(String(body.code ?? '').trim().toUpperCase());
+      const r = rooms.get((typeof body.code === 'string' ? body.code : '').trim().toUpperCase());
       if (!r) throw new Refuse('no-room', 404);
       if (r.game) throw new Refuse('started', 409);
       if (r.seats.length >= E.MODES[r.mode].teams) throw new Refuse('room-full', 409);
@@ -165,6 +165,7 @@ export function createServer() {
 
   async function readBody(req) {
     let text = '';
+    req.setEncoding('utf8'); // an Urdu letter can be split between two chunks
     for await (const chunk of req) { text += chunk; if (text.length > 2000) throw new Refuse('too-big', 413); }
     try { const b = JSON.parse(text); if (b && typeof b === 'object') return b; } catch { /* handled below */ }
     throw new Refuse('json');
@@ -182,6 +183,7 @@ export function createServer() {
         const seat = r.seats[i];
         if (seat.streams.size >= 4) throw new Refuse('too-many', 429);
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+        res.on('error', () => {}); // a phone that vanished mid-message
         seat.streams.add(res);
         req.on('close', () => { seat.streams.delete(res); seat.lostAt = Date.now(); r.touched = Date.now(); if (rooms.has(r.code)) broadcast(r); });
         if (r.game) {

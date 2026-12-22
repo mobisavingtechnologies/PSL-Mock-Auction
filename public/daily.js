@@ -10,6 +10,8 @@ export function record(prev, result) {
   const streak = prev?.number === result.number - 1 ? (prev.streak ?? 1) + 1 : 1;
   return { ...result, streak, best: Math.max(streak, prev?.best ?? 0) };
 }
+/** The saved record that belongs to this finished game, or null. Ordinary auctions have no daily number. */
+export const recordFor = (g, rec) => (g.daily && rec && rec.number === g.daily && rec.marks ? rec : null);
 /** Days in a row, still alive if yesterday was played. */
 export const streakNow = (rec, number) => (rec && rec.number >= number - 1 ? rec.streak ?? 1 : 0);
 /** One dot per player: a bargain, a fair price, too dear, or filled in automatically. Gives no names away. */

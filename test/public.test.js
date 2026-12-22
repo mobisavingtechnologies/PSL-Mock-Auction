@@ -20,6 +20,14 @@ test('malformed requests do not stop the server', async (t) => {
   assert.equal((await fetch(`http://127.0.0.1:${port}/api/health`)).status, 200);
   assert.equal((await fetch(`http://127.0.0.1:${port}/`, { method: 'HEAD' })).status, 200);
 });
+test('values of the wrong type are refused, never an internal error', async (t) => {
+  const { post } = await start(t);
+  for (const x of [null, 7, true, [], {}, [[]], { toString: 1 }]) {
+    for (const [path, body] of [['create', { ...host, mode: x }], ['create', { ...host, name: x }], ['create', { ...host, club: x }], ['join', { ...host, code: x }], ['act', { code: x, token: x, type: 'bid' }]])
+      assert.ok([400, 403, 404].includes((await post(path, body, '3.3.3.' + Math.floor(Math.random() * 250))).status), `${path} ${JSON.stringify(body)}`);
+    assert.equal((await post('create', { ...host, pace: x }, '4.4.4.4')).status, 200, 'an odd speed falls back to normal');
+  }
+});
 test('one address cannot flood rooms, others still can', async (t) => {
   const { post } = await start(t);
   const codes = [];
