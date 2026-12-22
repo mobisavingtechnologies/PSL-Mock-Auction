@@ -1,6 +1,6 @@
 # Aik Do Teen
 
-Roman Urdu mock cricket auction. Unofficial fan game, points only, no logos.
+Roman Urdu mock cricket auction. Unofficial fan game, points only. Real franchise names and colours, with badges drawn for this game.
 
 - `npm start` opens it on http://127.0.0.1:4321 (no install needed, Node 20+)
 - `npm test` runs all tests
@@ -21,6 +21,8 @@ The free plan sleeps after 15 quiet minutes and takes about a minute to wake. Ch
 ## Files
 
 - `public/players.js`: players and prices
+- `public/franchises.js`: franchise names, colours and badges. Official artwork needs the franchise's permission; see the note in the file
+- `public/lines.js`: everything the auctioneer says
 - `public/engine.js`: auction rules and computer bidders
-- `public/app.js`: screens and Roman Urdu lines (`LINES`)
+- `public/app.js`: screens, sound and the squad card
 - `server.js`: friend rooms

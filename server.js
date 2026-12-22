@@ -5,9 +5,11 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import * as E from './public/engine.js';
+import { CLUBS } from './public/franchises.js';
 
 const FILES = { '/': ['index.html', 'text/html'], '/style.css': ['style.css', 'text/css'], '/app.js': ['app.js', 'text/javascript'],
-  '/engine.js': ['engine.js', 'text/javascript'], '/players.js': ['players.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'] };
+  '/engine.js': ['engine.js', 'text/javascript'], '/players.js': ['players.js', 'text/javascript'], '/franchises.js': ['franchises.js', 'text/javascript'], '/lines.js': ['lines.js', 'text/javascript'],
+  '/icon.svg': ['icon.svg', 'image/svg+xml'] };
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_ROOMS = 500, IDLE_MS = 20 * 60e3, AWAY_MS = 12e3;
 
@@ -37,7 +39,7 @@ export function createServer() {
   }
 
   const publicRoom = (r) => ({ code: r.code, mode: r.mode, max: E.MODES[r.mode].teams, started: !!r.game,
-    seats: r.seats.map((s) => ({ name: s.name, city: s.city, online: s.streams.size > 0 })) });
+    seats: r.seats.map((s) => ({ name: s.name, club: s.club, online: s.streams.size > 0 })) });
   function broadcast(r) {
     const now = Date.now();
     const game = r.game && E.view(r.game, now);
@@ -58,8 +60,8 @@ export function createServer() {
   function newSeat(body) {
     const name = String(body.name ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 18);
     if (!name) throw new Refuse('name');
-    if (!E.CITIES.includes(body.city)) throw new Refuse('city');
-    return { name, city: body.city, token: randomBytes(16).toString('hex'), streams: new Set(), lostAt: Date.now() };
+    if (!CLUBS.includes(body.club)) throw new Refuse('club');
+    return { name, club: body.club, token: randomBytes(16).toString('hex'), streams: new Set(), lostAt: Date.now() };
   }
 
   const api = {
@@ -78,7 +80,7 @@ export function createServer() {
       if (r.game) throw new Refuse('started', 409);
       if (r.seats.length >= E.MODES[r.mode].teams) throw new Refuse('room-full', 409);
       const seat = newSeat(body);
-      if (r.seats.some((s) => s.city === seat.city)) throw new Refuse('city-taken', 409, { taken: r.seats.map((s) => s.city) });
+      if (r.seats.some((s) => s.club === seat.club)) throw new Refuse('club-taken', 409, { taken: r.seats.map((s) => s.club) });
       r.seats.push(seat); r.touched = Date.now();
       broadcast(r);
       return { code: r.code, token: seat.token };
@@ -91,7 +93,7 @@ export function createServer() {
       if (body.type === 'start') {
         if (i !== 0) throw new Refuse('host-only', 403);
         if (r.game && r.game.phase !== 'over') throw new Refuse('started', 409);
-        r.game = E.createGame(r.mode, r.seats.map(({ name, city }) => ({ name, city })), now);
+        r.game = E.createGame(r.mode, r.seats.map(({ name, club }) => ({ name, club })), now);
         r.seats.forEach((s, k) => { if (!s.streams.size) E.setAway(r.game, k, true, now); });
       } else if (body.type === 'leave') {
         for (const res of r.seats[i].streams) res.end();
@@ -99,7 +101,7 @@ export function createServer() {
         if (r.game) E.setAway(r.game, i, true, now);
         else { r.seats.splice(i, 1); if (!r.seats.length) rooms.delete(r.code); }
       } else if (!r.game) throw new Refuse('not-started', 409);
-      else if (body.type === 'bid') ok = Number.isFinite(body.price) && E.bid(r.game, i, now, body.price);
+      else if (body.type === 'bid') ok = Number.isFinite(body.price) && E.bid(r.game, i, now, body.price, body.jump === true);
       else if (body.type === 'pass') ok = E.pass(r.game, i, now);
       else throw new Refuse('type');
       broadcast(r);
@@ -158,9 +160,10 @@ export function createServer() {
         limit(req, action);
         return json(200, api[action](await readBody(req)));
       }
-      const file = reads && Object.hasOwn(FILES, url.pathname) && FILES[url.pathname];
+      const logo = /^\/(logos\/[A-Z]{2}\.(png|webp|svg))$/.exec(url.pathname);
+      const file = reads && (logo ? [logo[1], logo[2] === 'svg' ? 'image/svg+xml' : `image/${logo[2]}`] : Object.hasOwn(FILES, url.pathname) && FILES[url.pathname]);
       if (!file) return json(404, { error: 'not-found' });
-      const body = await readFile(new URL(`./public/${file[0]}`, import.meta.url));
+      const body = await readFile(new URL(`./public/${file[0]}`, import.meta.url)).catch((e) => { throw e.code === 'ENOENT' ? new Refuse('not-found', 404) : e; });
       res.writeHead(200, { 'content-type': `${file[1]}; charset=utf-8`, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
         'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'self'" });
       res.end(body);

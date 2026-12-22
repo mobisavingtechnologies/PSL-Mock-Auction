@@ -11,7 +11,7 @@ async function start(t) {
   const post = (path, body, ip) => fetch(`http://127.0.0.1:${port}/api/${path}`, { method: 'POST', headers: ip ? { 'x-forwarded-for': ip } : {}, body: JSON.stringify(body) });
   return { server, port, post };
 }
-const host = { name: 'Ali', city: 'Lahore', mode: 'quick' };
+const host = { name: 'Ali', club: 'LQ', mode: 'quick' };
 
 test('malformed requests do not stop the server', async (t) => {
   const { port } = await start(t);

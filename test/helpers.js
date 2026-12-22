@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as E from '../public/engine.js';
 export function play(mode, human) {
   let now = 0;
-  const g = E.createGame(mode, [{ name: 'Test', city: 'Lahore' }], now);
+  const g = E.createGame(mode, [{ name: 'Test', club: 'LQ' }], now);
   let guard = 0;
   while (g.phase !== 'over') {
     assert.ok(++guard < 200000, 'auction never ended');
