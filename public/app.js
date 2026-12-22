@@ -83,7 +83,7 @@ function segment(label, options, value, onpick, name = label) {
   return h('fieldset', { className: 'segment' }, h('legend', {}, label), h('div', { className: 'seg-row' }, options.map(([v, text]) => h('label', { className: 'choice' }, h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => onpick?.(v) }), h('span', {}, text)))));
 }
 function pickLang(l) {
-  store.set('lang', l); setLang(l); paintTop();
+  store.set('lang', l); setLang(l); paintTop(); keepFont();
   mounted = null; seen = {};
   if (!session) home(); else if (session.game) render(); else if (session.room) lobby();
 }
@@ -96,6 +96,11 @@ function settings(focus) {
   if (focus) $(`#sheet input[name=${focus}]:checked`)?.focus();
 }
 $('#settings').onclick = () => settings();
+/** The Urdu font is a separate download, so only fetch it, and keep it for offline play, when Urdu is in use. */
+async function keepFont() {
+  if (getLang() !== 'ur' || !window.caches) return;
+  try { const c = await caches.open('urdu-font'); if (!await c.match('/nastaliq-v23.woff2')) await c.add('/nastaliq-v23.woff2'); } catch { /* offline or full: the phone's own Urdu font is used */ }
+}
 function paintTop() { $('#settings').textContent = t('settings'); $('#quit').textContent = t('quit'); }
 
 /* ---------- Auctioneer ---------- */
@@ -400,8 +405,8 @@ function auction() {
     if (paused && seen.hammer !== `${g.round} ${src.id}`) {
       seen.hammer = `${g.round} ${src.id}`;
       paint(ui.hammer, club); ui.hammer.className = `hammer${led ? '' : ' no'}`;
-      ui.hammer.replaceChildren(led ? crest(club, 120) : '', h('p', { className: 'stamp' }, t(led ? 'SOLD' : 'UNSOLD')), h('h2', {}, playerName(p)), led ? h('p', { className: 'big num' }, `${teamName(club)}, ${money(src.price)}`) : '', h('p', {}, say(g)));
-      set('live', `${playerName(p)}: ${led ? `${teamName(club)}, ${money(src.price)}` : t('unsold')}`);
+      ui.hammer.replaceChildren(led ? crest(club, 120) : '', h('p', { className: 'stamp' }, t(led ? 'SOLD' : 'UNSOLD')), h('h2', {}, playerName(p)), led ? h('p', { className: 'big num' }, `${teamName(club)}${getLang() === 'ur' ? '،' : ','} ${money(src.price)}`) : '', h('p', {}, say(g)));
+      set('live', `${playerName(p)}: ${led ? `${teamName(club)}${getLang() === 'ur' ? '،' : ','} ${money(src.price)}` : t('unsold')}`);
       sfx.hammer(); const mine = src.leader === session.me; if (mine) buzz([30, 40, 60]); if (!(mine && voice('win')) && !voice(led ? 'sold' : 'unsold') && mine) sfx.win();
     }
   }
@@ -545,7 +550,7 @@ async function shareCard(drawn, club) {
 }
 
 /* ---------- Start ---------- */
-setLang(store.get('lang') ?? 'ru'); paintTop();
+setLang(store.get('lang') ?? 'ru'); paintTop(); keepFont();
 // A sleeping server can take a minute to answer. Solo play does not need it, so do not wait long.
 const checked = checkOnline();
 await Promise.race([checked, new Promise((r) => setTimeout(r, 2500))]);

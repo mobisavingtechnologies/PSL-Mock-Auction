@@ -102,10 +102,15 @@ dialog::backdrop{background:#0009}dialog h2{font-size:28px}dialog .tonal{margin-
 @media(max-width:520px){.lot-main{padding:var(--s2) var(--s4) var(--s3)}.lot h1{margin:var(--s2) 0 0}.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2) var(--s3);margin-top:var(--s2)}.facts dt{font-size:13px;line-height:1.4}.facts dd{font-size:17px}.stand{min-height:120px;padding:var(--s3) var(--s4)}.line{min-height:64px;padding:var(--s3) var(--s4) var(--s1);font-size:18px}}
 /* language, daily, retentions, friends, season */
 [dir=rtl] .clock i{transform-origin:right}
-[lang=ur]{--display:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting","Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif;--body:var(--display)}
-[lang=ur] body{line-height:1.9}[lang=ur] :is(h1,h2,h3,.num,.big,.price,.stamp,.call,.primary,.team strong,.team .soft,.two small,.clubs .choice span){line-height:1.75}
+@font-face{font-family:"Noto Nastaliq Urdu";font-weight:400 700;font-display:swap;ascent-override:115%;descent-override:0%;src:url(/nastaliq-v23.woff2) format("woff2");unicode-range:U+0020,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+[lang=ur]{--display:"Noto Nastaliq Urdu","Bahnschrift","Roboto Condensed","Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif;--body:var(--display)}
+[lang=ur] :is(body,button,input){word-spacing:.14em}[lang=ur] body{line-height:1.9}[lang=ur] :is(h1,h2,h3,.num,.big,.stamp,.call,.primary,.line,.team strong,.team .soft,.clubs .choice span){line-height:1.9}
 [lang=ur] .brand{font-family:"Bahnschrift","Roboto Condensed","Arial Narrow",sans-serif}[lang=ur] .code,[lang=ur] .field input[dir=ltr]{font-family:"Bahnschrift","Roboto Condensed",sans-serif}
-[lang=ur] .home h1{font-size:clamp(30px,8vw,46px)}[lang=ur] .lot h1{font-size:clamp(28px,8vw,48px)}[lang=ur] .price{font-size:clamp(34px,10vw,60px)}
+[lang=ur] .home h1{font-size:clamp(30px,8vw,46px)}[lang=ur] .lot h1{font-size:clamp(28px,8vw,48px)}[lang=ur] .price{font-size:clamp(28px,8vw,52px);line-height:2.25}
+/* Nastaliq strokes climb almost two letter heights, so tall words need smaller type and more room than Latin ones.
+   The font above claims the space character so that browsers use its own (shifted) baseline. */
+[lang=ur] .lot h1{line-height:2.1;margin:0}[lang=ur] .facts dt{line-height:1.9}[lang=ur] .facts dd{font-size:15px;line-height:2.1}[lang=ur] .chip{line-height:1.9;padding-block:0}
+[lang=ur] .dock .primary{font-size:17px;line-height:1.9}[lang=ur] .two small{line-height:1.7}[lang=ur] .golden small{line-height:1.7}[lang=ur] .dock-btns .golden{font-size:16px}[lang=ur] .dock .gold-row button{font-size:14px;line-height:1.9}
 .segment .seg-row{display:flex;gap:var(--s1);background:var(--sunk);border-radius:var(--r2);padding:var(--s1)}.segment legend{margin-bottom:var(--s2)}
 .segment .choice{flex:1 1 auto}.segment .choice span{height:100%;white-space:nowrap;align-items:center;text-align:center;border:0;padding:var(--s1) var(--s2);font-weight:600}
 .daily{background:var(--main);color:var(--fink);border-radius:var(--r3);padding:var(--s5);display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4)}.daily h2{font-size:24px;margin-bottom:var(--s1)}.daily .grow{flex:1 1 200px}

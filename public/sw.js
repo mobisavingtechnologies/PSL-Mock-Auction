@@ -2,6 +2,7 @@
 // server.js puts a BUILD line above this: the file list and a version that changes whenever a file changes.
 const CACHE = `aik-do-teen-${BUILD.version}`, KNOWN = new Set(BUILD.files);
 const WAIT_MS = 4000;
+const FONT = '/nastaliq-v23.woff2'; // the Urdu font: saved by app.js, and kept when the game updates
 let skipNetworkUntil = 0;
 
 self.addEventListener('install', (e) => {
@@ -16,6 +17,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 /** The newest files when online; the saved copy when offline, or when the server is slow or still waking up. */
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
+  if (url.origin === location.origin && url.pathname === FONT) return e.respondWith(caches.match(FONT).then((saved) => saved ?? fetch(e.request)));
   if (e.request.method !== 'GET' || url.origin !== location.origin || !KNOWN.has(url.pathname)) return; // rooms always go to the server
   e.respondWith((async () => {
     const saved = await (await caches.open(CACHE)).match(url.pathname);

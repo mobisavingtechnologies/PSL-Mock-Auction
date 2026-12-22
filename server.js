@@ -11,8 +11,10 @@ const FILES = { '/': ['index.html', 'text/html'], '/style.css': ['style.css', 't
 for (const f of ['app', 'card', 'engine', 'players', 'stats', 'franchises', 'psl12', 'season', 'daily', 'i18n', 'names-ur', 'lines', 'lines-ur', 'lines-en', 'voice']) FILES[`/${f}.js`] = [`${f}.js`, 'text/javascript'];
 FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+json'];
 for (const f of ['icon-192', 'icon-512', 'icon-maskable', 'apple-touch-icon']) FILES[`/${f}.png`] = [`${f}.png`, 'image/png'];
-const OFFLINE = Object.keys(FILES); // what a phone keeps for offline play; the two files below are not part of it
+const OFFLINE = Object.keys(FILES); // what a phone keeps for offline play; the files below are not part of it
 FILES['/og.png'] = ['og.png', 'image/png']; FILES['/sw.js'] = ['sw.js', 'text/javascript'];
+// Only Urdu needs the font, so app.js saves it for offline play when Urdu is picked. A new font needs a new file name.
+FILES['/nastaliq-v23.woff2'] = ['nastaliq-v23.woff2', 'font/woff2']; FILES['/nastaliq-OFL.txt'] = ['nastaliq-OFL.txt', 'text/plain'];
 const read = (name) => readFile(new URL(`./public/${name}`, import.meta.url));
 let build;
 /** The offline file list, with a version that changes when any file does, so phones pick up updates. */
@@ -199,7 +201,7 @@ export function createServer() {
       let body = await read(file[0]).catch((e) => { throw e.code === 'ENOENT' ? new Refuse('not-found', 404) : e; });
       if (file[0] === 'index.html') body = preview(String(body), req, url);
       if (file[0] === 'sw.js') body = `const BUILD = ${JSON.stringify(await buildInfo())};\n${body}`;
-      res.writeHead(200, { 'content-type': /^(image|audio)/.test(file[1]) ? file[1] : `${file[1]}; charset=utf-8`, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+      res.writeHead(200, { 'content-type': /^(image|audio|font)/.test(file[1]) ? file[1] : `${file[1]}; charset=utf-8`, 'cache-control': file[1] === 'font/woff2' ? 'public, max-age=31536000, immutable' : 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
         'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'self'" });
       res.end(body);
     } catch (e) {

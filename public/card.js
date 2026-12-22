@@ -5,14 +5,17 @@ import { MODES } from './engine.js';
 import { t, money, paid, dearest, getLang, teamName, playerName } from './i18n.js';
 
 const onColour = (hex) => { const [a, b, c] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return a * 0.299 + b * 0.587 + c * 0.114 > 140 ? '#141414' : '#ffffff'; };
-export const LATIN = 'Bahnschrift, "Roboto Condensed", "Arial Narrow", sans-serif', URDU = '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif';
+export const LATIN = 'Bahnschrift, "Roboto Condensed", "Arial Narrow", sans-serif', URDU = '"Noto Nastaliq Urdu", Bahnschrift, "Roboto Condensed", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif';
 
 export async function squadCard(g, team, score, place) {
   const W = 1080, H = 1350, f = FRANCHISES[team.club], c = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = c.getContext('2d'), rtl = getLang() === 'ur';
+  // A picture cannot swap fonts later, so wait for the Urdu font, but not for ever.
+  if (rtl) await Promise.race([document.fonts.load('700 40px "Noto Nastaliq Urdu"', 'اردو'), new Promise((r) => setTimeout(r, 6000))]).catch(() => {});
   // Urdu is laid out from the right: every x position is mirrored.
   const at = (px, w = 0) => (rtl ? W - px - w : px), flip = { left: 'right', right: 'left', center: 'center' };
   const text = (v, px, py, { size = 40, weight = 700, max = 900, align = 'left', fill = f.ink } = {}) => {
-    const urdu = /[\u0600-\u06ff]/.test(v); if (urdu) { size *= 0.8; py -= size * 0.12; }
+    const urdu = /[\u0600-\u06ff]/.test(v); if (urdu) { size *= 0.8; py += size * 0.06; }
+    if ('wordSpacing' in x) x.wordSpacing = urdu ? '5px' : '0px';
     if ('lang' in x) x.lang = urdu ? 'ur' : 'en'; // otherwise Latin letters come out thin on an Urdu page
     do x.font = `${weight} ${size--}px ${urdu ? URDU : LATIN}`; while (x.measureText(v).width > max && size > 14);
     x.direction = urdu ? 'rtl' : 'ltr'; x.textAlign = rtl ? flip[align] : align; x.fillStyle = fill; x.fillText(v, at(px), py);
@@ -43,7 +46,7 @@ export async function squadCard(g, team, score, place) {
   // headline numbers
   const on = onColour(f.alt), spent = team.squad.reduce((s, p) => s + p.price, 0);
   box(50, 292, 980, 112, 18, f.alt);
-  [[t('cRating'), score.toFixed(1)], [t('cPlace'), `${place}/${g.teams.length}`], [t('cSpent'), money(spent)]].forEach(([k, v], i) => { const px = 213 + i * 327; text(k, px, 330, { size: 24, weight: 500, align: 'center', fill: on }); text(v, px, 384, { size: 50, align: 'center', fill: on, max: 300 }); });
+  [[t('cRating'), score.toFixed(1)], [t('cPlace'), `${place}/${g.teams.length}`], [t('cSpent'), money(spent)]].forEach(([k, v], i) => { const px = 213 + i * 327; text(k, px, rtl ? 324 : 330, { size: 24, weight: 500, align: 'center', fill: on }); text(v, px, 384, { size: /[\u0600-\u06ff]/.test(v) ? 36 : 50, /* tall Urdu strokes would cover the label */ align: 'center', fill: on, max: 300 }); });
   // players
   const list = [...team.squad].sort(dearest), row = Math.min(112, 800 / list.length);
   list.forEach((s, i) => {

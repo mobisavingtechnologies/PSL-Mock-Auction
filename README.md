@@ -30,6 +30,7 @@ The free plan sleeps after 15 quiet minutes and takes about a minute to wake. Ch
 - `public/card.js`: the squad picture
 - `public/og.png`: the picture shown when a link is shared. `icon-*.png`, `apple-touch-icon.png` and `manifest.webmanifest` are for installing on a phone
 - `public/sw.js`: keeps a copy on the phone so solo play works offline. New JavaScript files must be added to the list at the top of `server.js`
+- `public/nastaliq-v23.woff2`: Noto Nastaliq Urdu, the Urdu font, unchanged from Google Fonts. Its licence is in `nastaliq-OFL.txt` and must stay with it. It downloads only for people who pick Urdu
 - `public/voice.js`: list of your own auctioneer recordings
 - `public/engine.js`: auction rules and computer bidders
 - `public/app.js`: screens and sound

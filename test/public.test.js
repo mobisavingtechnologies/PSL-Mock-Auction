@@ -39,6 +39,11 @@ test('link previews and the offline copy', async (t) => {
   for (const f of build.files) assert.equal((await get(f)).status, 200, f);
   // every file the game imports must be in the offline copy
   for (const f of build.files.filter((x) => x.endsWith('.js'))) for (const [, dep] of (await (await get(f)).text()).matchAll(/from '\.(\/[\w-]+\.js)'/g)) assert.ok(build.files.includes(dep), dep);
+  // the Urdu font is served but not downloaded by everyone, and all three places name the same file
+  const font = '/nastaliq-v23.woff2', fr = await get(font);
+  assert.equal(fr.headers.get('content-type'), 'font/woff2'); assert.ok((await fr.arrayBuffer()).byteLength > 1e5);
+  assert.ok(!build.files.includes(font)); assert.equal((await get('/nastaliq-OFL.txt')).status, 200);
+  for (const f of ['/app.js', '/style.css', '/sw.js']) assert.ok((await (await get(f)).text()).includes(font), f);
   const m = await (await get('/manifest.webmanifest')).json();
   for (const i of m.icons) assert.equal((await get('/' + i.src)).status, 200);
 });
