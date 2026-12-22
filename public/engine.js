@@ -10,7 +10,7 @@ export const MODES = {
   full: { teams: 8, squad: 11, purse: 4500, overseas: 4, pool: null,
     need: { keeper: 1, bat: 3, bowl: 4 } },
   // PSL 12: keep some of your PSL 11 squad, then fill the gaps.
-  psl12: { teams: 8, squad: 13, purse: 5050, overseas: 6, pool: null, need: { keeper: 1, bat: 4, bowl: 4 }, retain: true },
+  psl12: { teams: 8, squad: 18, purse: 5050, overseas: 6, pool: null, need: { keeper: 1, bat: 6, bowl: 6 }, retain: true },
 };
 /** Bid clock speeds the host can choose. */
 export const PACE = { fast: 0.6, normal: 1, slow: 1.7 };
@@ -80,7 +80,7 @@ function buildPool(g, mode) {
   const quota = MODES[mode].pool;
   for (;;) {
     const lots = [420, 220, 110, 60].flatMap((base) => {
-      const tier = shuffle(g, PLAYERS.filter((p) => p.base === base && !p.psl12));
+      const tier = shuffle(g, PLAYERS.filter((p) => p.base === base && !p.psl12 && !p.wide));
       return quota ? tier.slice(0, quota[base]) : tier;
     });
     // Enough keepers for every team, and enough local players to fill every squad.
@@ -112,6 +112,7 @@ export function createGame(mode, humans, now, { seed = Math.floor(Math.random() 
   const teams = [...humans.map((h) => ({ ...h, bot: false })), ...free.slice(0, m.teams - humans.length).map((club) => ({ name: 'Computer', club, bot: true }))]
     .map((t) => ({ ...t, purse: m.retain ? PSL12.purse(t.club) : m.purse, squad: [], away: false }));
   for (const t of teams) t.start = t.purse;
+  g.tale = newTale(teams);
   Object.assign(g, { teams, sets: [], set: -1, queue: [], seen: [], unsold: [], round: 1, done: 0, total: 0, phase: 'intro', lot: null, last: null, log: [], seq: 0 });
   if (m.retain) startRetentions(g, now); else fillSets(g, buildPool(g, mode), now);
   return g;
@@ -251,6 +252,7 @@ export function golden(g, ti, now, price) {
   return lead(g, ti, now, price, true);
 }
 function lead(g, ti, now, price, jumped) {
+  remember(g, ti, jumped);
   g.lot.price = price; g.lot.leader = ti; g.lot.bids++; g.lot.jumped = jumped;
   g.lot.history.unshift(jumped ? [ti, price, 1] : [ti, price]); g.lot.history.length = Math.min(g.lot.history.length, 6); g.seq++;
   schedule(g, now);
@@ -297,10 +299,45 @@ function hammer(g, now) {
   const fast = isFast(g);
   if (leader === null) g.unsold.push(id);
   else { g.teams[leader].purse -= price; g.teams[leader].squad.push({ id, price }); }
+  if (leader !== null) settle(g);
   g.last = { id, team: leader, price };
   g.log.unshift(g.last);
   g.phase = 'pause'; g.resumeAt = now + (fast ? FAST_PAUSE_MS : PAUSE_MS * PACE[g.pace]); g.seq++;
 }
+
+/* ---- The story of the auction: Golden Bats and bidding wars ---- */
+/** Two teams answering each other for this many bids in a row is a bidding war. */
+export const WAR = 6;
+const newTale = (teams) => ({ bats: teams.map(() => 0), hits: teams.map(() => 0), wars: {}, longest: null });
+function remember(g, ti, jumped) {
+  const [last, before] = g.lot.history, lot = g.lot;
+  g.tale ??= newTale(g.teams); lot.wars ??= {}; // a game saved before this was added
+  if (jumped) g.tale.bats[ti]++;
+  lot.run = !last ? 1 : before?.[0] === ti ? (lot.run ?? 2) + 1 : 2;
+  if (lot.run >= WAR) { const pair = [ti, last[0]].sort((a, b) => a - b).join('-'); lot.wars[pair] = Math.max(lot.wars[pair] ?? 0, lot.run); }
+}
+/** The hammer fell: count this player's wars, and the Golden Bat that won them. */
+function settle(g) {
+  const { id, leader, price, jumped, wars = {} } = g.lot, tale = (g.tale ??= newTale(g.teams));
+  if (jumped) tale.hits[leader]++;
+  for (const [pair, bids] of Object.entries(wars)) {
+    tale.wars[pair] = (tale.wars[pair] ?? 0) + 1;
+    if (bids > (tale.longest?.bids ?? 0)) tale.longest = { pair: pair.split('-').map(Number), bids, id, price, team: leader };
+  }
+}
+/** Who raised the Golden Bat most, who fought most, and with whom. Null when nothing was recorded. */
+export function story(g) {
+  if (!g.tale) return null;
+  const { bats, hits, wars, longest } = g.tale, pairs = Object.entries(wars).map(([k, n]) => ({ pair: k.split('-').map(Number), n })).sort((a, b) => b.n - a.n);
+  const fighters = g.teams.map((_, i) => {
+    const mine = pairs.filter((p) => p.pair.includes(i)), rivals = mine.map((p) => ({ i: p.pair[0] === i ? p.pair[1] : p.pair[0], n: p.n }));
+    return { i, n: mine.reduce((s, p) => s + p.n, 0), rivals };
+  }).sort((a, b) => b.n - a.n);
+  return { bats: bats.map((n, i) => ({ i, n, hits: hits[i] })).sort((a, b) => b.n - a.n || b.hits - a.hits), fighters, feud: pairs[0] ?? null, longest };
+}
+
+/** The highest prices paid with the hammer, dearest first. */
+export const dearestBuys = (g, n = 5) => g.teams.flatMap((t, team) => t.squad.filter((s) => !s.kept && !s.auto).map((s) => ({ ...s, team }))).sort((a, b) => b.price - a.price).slice(0, n);
 
 /** Short squads are completed with unsold players at the minimum price. */
 function finish(g) {
@@ -325,7 +362,7 @@ function finish(g) {
 
 /** The franchise's real PSL 11 squad, cut to the same size, scored the same way. */
 export function realSquad(g, club) {
-  const m = MODES[g.mode], all = PLAYERS.filter((p) => p.club === club && !p.psl12).sort((a, b) => b.rating - a.rating), t = { squad: [] };
+  const m = MODES[g.mode], all = PLAYERS.filter((p) => p.club === club && !p.psl12 && (m.retain || !p.wide)).sort((a, b) => b.rating - a.rating), t = { squad: [] };
   const abroad = () => t.squad.filter((s) => player(s.id).country !== 'PAK').length;
   const add = (p) => { if (!p || t.squad.length >= m.squad || t.squad.some((s) => s.id === p.id) || (p.country !== 'PAK' && abroad() >= m.overseas)) return; t.squad.push({ id: p.id, price: p.value }); };
   add(all.find((p) => p.role === 'W'));
@@ -348,8 +385,17 @@ export function view(g, now) {
   return v;
 }
 
+/** A PSL 12 game saved when squads had 13 players gets the players that squads of 18 need. */
+function addMissingPlayers(g) {
+  if (g.mode !== 'psl12' || g.phase === 'retain' || g.phase === 'over' || g.sets.some((s) => s.ids.some((id) => player(id).wide))) return;
+  const ids = PLAYERS.filter((p) => p.wide).map((p) => p.id);
+  if (g.round === 2) g.sets.at(-1).ids.push(...ids);
+  else GROUPS.forEach(([role, name, code]) => g.sets.push({ code: code + 3, name: `${name} 3`, ids: ids.filter((id) => player(id).role === role) }));
+  g.queue.push(...(g.round === 2 ? ids : g.sets.slice(-GROUPS.length).flatMap((s) => s.ids))); g.total += ids.length;
+}
 /** Restart the clock after a saved game is loaded. */
 export function resume(g, now) {
+  addMissingPlayers(g);
   if (g.frozen) return g;
   if (g.phase === 'retain') g.resumeAt = now + RETAIN_MS;
   if (g.phase === 'bidding') schedule(g, now, g.lot.leader === null);

@@ -18,18 +18,19 @@ export class El {
   all() { return this.children.flatMap((c) => [c, ...c.all()]); }
   querySelectorAll(sel) { const parts = sel.split(' '), last = parts.pop(), up = (el) => parts.every((p) => { for (let e = el.parentNode; e; e = e.parentNode) if (matches(e, p)) return true; return false; }); return this.all().filter((e) => matches(e, last) && up(e)); }
   querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
-  focus() {} scrollIntoView() {} click() { this.onclick?.({ currentTarget: this, target: this }); } close() { this.open = false; } showModal() { this.open = true; }
+  focus() {} scrollIntoView() {} click() { this.onclick?.({ currentTarget: this, target: this }); } close() { if (this.open) { this.open = false; queueMicrotask(() => this.onclose?.()); } } showModal() { this.open = true; }
   getContext() { return new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 10 }) : k in o ? o[k] : () => {}), has: () => true }); }
 }
 /** Sets up a page with this saved data and returns it. */
 export function page(saved) {
   const data = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)])), root = new El('html'), body = new El('body');
   root.append(body); for (const [tag, id] of [['main', 'app'], ['button', 'quit'], ['button', 'settings'], ['div', 'toast'], ['dialog', 'sheet']]) body.append(new El(tag, id));
+  const steps = [null], heard = {}, history = { get state() { return steps.at(-1); }, pushState(s) { steps.push(s); }, back() { if (steps.length > 1) { steps.pop(); setTimeout(() => heard.popstate?.(), 0); } else history.left = true; } };
   const later = (f) => setTimeout(() => f(performance.now()), 16).unref();
   const define = (o) => { for (const [k, value] of Object.entries(o)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true }); };
   define({ document: { documentElement: root, hidden: false, fonts: { load: async () => [] }, activeElement: body, createElement: (x) => new El(x), createElementNS: (_, x) => new El(x), querySelector: (s) => root.querySelector(s), addEventListener() {} },
     localStorage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     navigator: { userAgent: '', userActivation: { hasBeenActive: false } }, location: { search: '', origin: 'http://x', pathname: '/' }, matchMedia: () => ({ matches: false, addEventListener() {} }),
-    fetch: async () => { throw Error('offline'); }, requestAnimationFrame: later, scrollTo() {}, addEventListener() {}, window: globalThis, Path2D: class {}, confirm: () => true });
-  return { root, data, find: (s) => root.querySelector(s), button: (text) => root.querySelectorAll('button').find((b) => b.textContent === text) };
+    fetch: async () => { throw Error('offline'); }, requestAnimationFrame: later, scrollTo() {}, addEventListener(k, f) { heard[k] = f; }, history, window: globalThis, Path2D: class {}, confirm: () => true });
+  return { root, data, history, find: (s) => root.querySelector(s), button: (text) => root.querySelectorAll('button').find((b) => b.textContent === text) };
 }

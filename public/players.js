@@ -1,7 +1,10 @@
 import { STATS } from './stats.js';
 
 // name | country | role | 2026 price (lakh) | 2026 base (lakh) | PSL 11 franchise (the last one played for, from match records)
-// Prices: Wikipedia, "2026 Pakistan Super League personnel signings and auction".
+// Prices: Wikipedia, "2026 Pakistan Super League personnel signings and auction", checked on 22 December 2026 against
+// Wisden's list of players sold and ProPakistani's squads. Where they differ, the figure two of the three give is used.
+// The last block (a and n) only plays in the PSL 12 auction, which needs 144 players: a has a published price; n joined
+// a squad after the auction, so no price was published and he is entered at the lowest base price.
 // Retained and directly signed players had no auction base, so theirs is set from their price.
 // PSL 12 signings (marked 12): reported yearly fee, held at 1400 for the biggest deals; Will Sutherland's is undisclosed, so he has 420.
 // Roles are hand-entered. Roles: B batter, W keeper, A all-rounder, F fast bowler, S spinner.
@@ -16,7 +19,7 @@ Usman Tariq|PAK|S|560|420|QG
 Mohammad Rizwan|PAK|W|560|420|RP
 Hassan Ali|PAK|F|476|420|KK
 Usman Khan|PAK|W|462|420|HK
-Sufiyan Muqeem|PAK|S|440|420|PZ
+Sufiyan Muqeem|PAK|S|448|420|PZ
 Hassan Nawaz|PAK|B|392|220|QG
 Salman Mirza|PAK|F|392|220|IU
 Khushdil Shah|PAK|A|336|220|KK
@@ -45,13 +48,13 @@ Marnus Labuschagne|AUS|B|588|420|HK
 Alzarri Joseph|WI|F|560|420|QG
 Faheem Ashraf|PAK|A|850|420|IU
 David Warner|AUS|B|790|420|KK
-Rilee Rossouw|SA|B|550|420|QG
+Rilee Rossouw|SA|B|555|420|QG
 Mohammad Ali|PAK|F|215|110|HK
 Haris Rauf|PAK|F|760|420|LQ
 Naseem Shah|PAK|F|865|420|RP
 Azam Khan|PAK|W|365|110|KK
 Sahibzada Farhan|PAK|B|570|420|MS
-Rishad Hossain|BAN|S|110|110|RP
+Rishad Hossain|BAN|S|300|110|RP
 Mehran Mumtaz|PAK|S|120|60|IU
 Faisal Akram|PAK|S|125|110|MS
 Aamir Jamal|PAK|A|190|110|PZ
@@ -106,10 +109,10 @@ Nahid Rana|BAN|F|60|60|PZ
 Asif Afridi|PAK|S|240|60|RP
 Asif Ali|PAK|B|60|60|LQ
 Haider Ali|PAK|B|150|60|IU
-Hussain Talat|PAK|A|78|60|LQ
+Hussain Talat|PAK|A|77.5|60|LQ
 Ihsanullah|PAK|F|105|60|KK
 Kamran Ghulam|PAK|B|65|60|RP
-Mohammad Hasnain|PAK|F|78|60|IU
+Mohammad Hasnain|PAK|F|77.5|60|IU
 Sharjeel Khan|PAK|B|60|60|HK
 Tayyab Tahir|PAK|B|60|60|LQ
 Dipendra Singh Airee|NEP|A|60|60|IU
@@ -131,7 +134,60 @@ Pathum Nissanka|SL|B|1100|420|KK|12
 Wanindu Hasaranga|SL|A|996|420|QG|12
 Jonny Bairstow|ENG|W|825|420|IU|12
 Jake Fraser-McGurk|AUS|B|795|420|MS|12
-Will Sutherland|AUS|A|420|420|QG|12`;
+Will Sutherland|AUS|A|420|420|QG|12
+Maaz Sadaqat|PAK|A|350|220|HK|a
+Rizwan Mehmood|PAK|W|60|60|HK|a
+Saad Ali|PAK|B|60|60|HK|a
+Ahmed Hussain|PAK|A|60|60|HK|a
+Saad Khan|PAK|A|60|60|HK|n
+Mohammad Faiq|PAK|B|60|60|IU|n
+Mohsin Riaz|PAK|B|60|60|IU|n
+Nisar Ahmad|PAK|F|60|60|IU|n
+Shahid Aziz|PAK|A|92.5|60|KK|a
+Mohammad Hamza Sohail|PAK|F|60|60|KK|a
+Rizwanullah|PAK|F|60|60|KK|a
+Faham-ul-Haq|PAK|A|60|60|KK|n
+Omair Yousuf|PAK|B|60|60|KK|n
+Mohammad Farooq|PAK|B|60|60|LQ|a
+Maaz Khan|PAK|S|60|60|LQ|n
+Shahab Khan|PAK|F|60|60|LQ|n
+Momin Qamar|PAK|S|107.5|60|MS|a
+Awais Zafar|PAK|B|60|60|MS|a
+Mohammad Shehzad|PAK|A|60|60|MS|a
+Arshad Iqbal|PAK|F|60|60|MS|a
+Mohammad Ismail|PAK|F|60|60|MS|n
+Atizaz Habib Khan|PAK|F|60|60|MS|n
+Imran Randhawa|PAK|A|60|60|MS|n
+Shehzad Gul|PAK|F|60|60|MS|n
+Mohammad Huraira|PAK|B|60|60|MS|n
+Abdul Subhan|PAK|F|62.5|60|PZ|a
+Kashif Ali|PAK|F|60|60|PZ|a
+Shahnawaz Dahani|PAK|F|60|60|PZ|n
+Farhan Yousaf|PAK|B|60|60|PZ|n
+Mohammad Basit|PAK|F|60|60|PZ|n
+Umar Akmal|PAK|B|60|60|PZ|n
+Wasim Akram Jr.|PAK|F|77.5|60|QG|a
+Saqib Khan|PAK|F|60|60|QG|a
+Jahanzaib Sultan|PAK|B|60|60|QG|a
+Ahsan Ali|PAK|B|60|60|QG|n
+Abdul Bangalzai|PAK|B|60|60|QG|n
+Abdullah Fazal|PAK|B|67.5|60|RP|a
+Fawad Ali|PAK|F|60|60|RP|a
+Mohammad Amir Khan|PAK|F|60|60|RP|a
+Mubasir Khan|PAK|A|60|60|RP|n
+Jalat Khan|PAK|F|60|60|RP|n
+Imam-ul-Haq|PAK|B|60|60|RP|n
+Sajid Khan|PAK|S|60|60|RP|n
+Abdul Faseeh|PAK|B|60|60|RP|n
+Khuzaima Tanveer|UAE|F|90|60|KK|a
+Aqib Ilyas|OMA|A|60|60|KK|a
+Brett Hampton|NZ|A|60|60|QG|a
+Sam Harper|AUS|W|60|60|QG|a
+Shayan Jahangir|USA|W|60|60|HK|a
+Hammad Azam|USA|A|60|60|HK|a
+Lachlan Shaw|AUS|B|60|60|MS|a
+Dian Forrester|SA|A|60|60|RP|a
+Parvez Hossain Emon|BAN|W|60|60|LQ|a`;
 
 /** Price and rating on one scale: 60 lakh is 60, 14 crore is 95. */
 const fromPrice = (v) => 60 + 35 * Math.log(v / 60) / Math.log(1400 / 60);
@@ -157,10 +213,10 @@ export const PLAYERS = RAW.trim().split('\n').map((line, id) => {
   const [name, country, role, v, base, club, only] = line.split('|'), value = +v, stats = STATS[name] ?? null;
   const rating = rate(role, value, stats);
   // worth: what computer teams think a player should cost
-  return { id, name, country, role, club, value, base: +base, stats, rating, worth: Math.round(value * 0.6 + toPrice(rating) * 0.4), psl12: only === '12' };
+  return { id, name, country, role, club, value, base: +base, stats, rating, worth: Math.round(value * 0.6 + toPrice(rating) * 0.4), psl12: only === '12', wide: only === 'a' || only === 'n', priced: only !== 'n' };
 });
 
 export const ROLE = { B: 'Batter', W: 'Wicket-keeper', A: 'All-rounder', F: 'Fast bowler', S: 'Spinner' };
 export const CATEGORY = { 420: 'Platinum', 220: 'Diamond', 110: 'Gold', 60: 'Silver' };
 export const COUNTRY = { PAK: 'Pakistan', ENG: 'England', ZIM: 'Zimbabwe', USA: 'USA', AUS: 'Australia', BAN: 'Bangladesh',
-  NZ: 'New Zealand', WI: 'West Indies', SA: 'South Africa', SL: 'Sri Lanka', UAE: 'UAE', NEP: 'Nepal' };
+  NZ: 'New Zealand', WI: 'West Indies', SA: 'South Africa', SL: 'Sri Lanka', UAE: 'UAE', OMA: 'Oman', NEP: 'Nepal' };

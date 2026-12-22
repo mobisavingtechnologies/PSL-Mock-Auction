@@ -43,6 +43,6 @@ test('sets cover every player once, stars first', () => {
     const g = E.createGame(mode, [{ name: 'A', club: 'LQ' }], 0), ids = g.sets.flatMap((s) => s.ids);
     assert.equal(g.phase, 'intro'); assert.equal(g.sets[0].name, 'Marquee');
     assert.equal(ids.length, g.total); assert.equal(new Set(ids).size, ids.length);
-    if (mode === 'full') assert.equal(ids.length, PLAYERS.filter((p) => !p.psl12).length);
+    if (mode === 'full') assert.equal(ids.length, PLAYERS.filter((p) => !p.psl12 && !p.wide).length);
   }
 });

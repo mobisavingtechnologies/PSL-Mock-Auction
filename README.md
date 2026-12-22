@@ -31,6 +31,7 @@ The free plan sleeps after 15 quiet minutes and takes about a minute to wake. Ch
 - `public/og.png`: the picture shown when a link is shared. `icon-*.png`, `apple-touch-icon.png` and `manifest.webmanifest` are for installing on a phone
 - `public/sw.js`: keeps a copy on the phone so solo play works offline. New JavaScript files must be added to the list at the top of `server.js`
 - `public/nastaliq-v23.woff2`: Noto Nastaliq Urdu, the Urdu font, unchanged from Google Fonts. Its licence is in `nastaliq-OFL.txt` and must stay with it. It downloads only for people who pick Urdu
+- `public/barlow-*.woff2`: Barlow, the English and Roman Urdu font, unchanged from Google Fonts, with its licence in `barlow-OFL.txt`. Browsers keep fonts for a year, so give a changed font a new file name
 - `public/voice.js`: list of your own auctioneer recordings
 - `public/engine.js`: auction rules and computer bidders
 - `public/app.js`: screens and sound
@@ -42,7 +43,7 @@ The free plan sleeps after 15 quiet minutes and takes about a minute to wake. Ch
 1. In `public/psl12.js`, list every kept player under `RETAINED`, spelled as in `players.js`. Put a fee in `FEES` where it differs from the PSL 11 price (in lakh).
 2. Update `UPDATED`, set `FINAL` to `true` and run `npm test`. The choosing screen then disappears.
 
-Simplified for now: squad of 13, 6 overseas, and no rule about releasing a top-price player. The PCB has not published every PSL 12 rule.
+Simplified for now: squad of 18, 6 overseas, and no rule about releasing a top-price player. The PCB has not published every PSL 12 rule.
 
 ## Add a recorded voice
 

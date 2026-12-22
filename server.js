@@ -11,10 +11,11 @@ const FILES = { '/': ['index.html', 'text/html'], '/style.css': ['style.css', 't
 for (const f of ['app', 'card', 'engine', 'players', 'stats', 'franchises', 'psl12', 'season', 'daily', 'i18n', 'names-ur', 'lines', 'lines-ur', 'lines-en', 'voice']) FILES[`/${f}.js`] = [`${f}.js`, 'text/javascript'];
 FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+json'];
 for (const f of ['icon-192', 'icon-512', 'icon-maskable', 'apple-touch-icon']) FILES[`/${f}.png`] = [`${f}.png`, 'image/png'];
+for (const f of ['barlow-400', 'barlow-600', 'barlow-semi-condensed-700']) FILES[`/${f}.woff2`] = [`${f}.woff2`, 'font/woff2'];
 const OFFLINE = Object.keys(FILES); // what a phone keeps for offline play; the files below are not part of it
 FILES['/og.png'] = ['og.png', 'image/png']; FILES['/sw.js'] = ['sw.js', 'text/javascript'];
 // Only Urdu needs the font, so app.js saves it for offline play when Urdu is picked. A new font needs a new file name.
-FILES['/nastaliq-v23.woff2'] = ['nastaliq-v23.woff2', 'font/woff2']; FILES['/nastaliq-OFL.txt'] = ['nastaliq-OFL.txt', 'text/plain'];
+FILES['/nastaliq-v23.woff2'] = ['nastaliq-v23.woff2', 'font/woff2']; for (const f of ['nastaliq-OFL.txt', 'barlow-OFL.txt']) FILES[`/${f}`] = [f, 'text/plain'];
 const read = (name) => readFile(new URL(`./public/${name}`, import.meta.url));
 let build;
 /** The offline file list, with a version that changes when any file does, so phones pick up updates. */
