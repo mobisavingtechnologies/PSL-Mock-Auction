@@ -395,7 +395,7 @@ function auction() {
       const out = g.lot.history[1];
       set('talk', out && !paused && g.seq % 2 ? `${teamShort(g.teams[out[0]].club)}: "${out[0] === session.me ? t('yourTurn') : lines().TALK[(g.seq + src.id) % lines().TALK.length]}"` : '');
     }
-    seen.stage = ''; set('line', say(g));
+    seen.stage = ''; set('call', ''); set('line', say(g));
     ui.hammer.hidden = !paused;
     if (paused && seen.hammer !== `${g.round} ${src.id}`) {
       seen.hammer = `${g.round} ${src.id}`;
