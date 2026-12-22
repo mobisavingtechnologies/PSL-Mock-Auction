@@ -30,10 +30,13 @@ const player = (id) => PLAYERS[id];
 
 /** Minimum raises used in the PSL 11 auction: 2.5, 5, 10 and 15 lakh. */
 export const step = (p) => (p < 110 ? 2.5 : p < 220 ? 5 : p < 420 ? 10 : 15);
-const JUMP_STEPS = 5;
 export const nextPrice = (g) => (g.lot.leader === null ? g.lot.base : g.lot.price + step(g.lot.price));
-/** A bigger raise, to scare the others off. */
-export function jumpPrice(g) { let p = nextPrice(g); for (let i = 1; i < JUMP_STEPS; i++) p += step(p); return p; }
+/* Golden Bat: the PSL 11 auction let a team raise it to bid past the minimum raise, in whole multiples of the bid step. */
+const GOLDEN = [3, 6, 12, 20];
+/** Amounts offered to someone raising the Golden Bat. */
+export function goldenPrices(g, max = Infinity) { const all = []; let p = nextPrice(g); for (let i = 1; i <= GOLDEN.at(-1); i++) { p += step(p); if (GOLDEN.includes(i) && p <= max) all.push(p); } return all; }
+/** Can this amount be reached from the current price in whole bid steps? */
+function onStep(g, price) { let p = nextPrice(g); while (p < price) p += step(p); return p === price; }
 export const slotsLeft = (g, t) => MODES[g.mode].squad - t.squad.length;
 export const overseasCount = (t) => t.squad.filter((s) => player(s.id).country !== 'PAK').length;
 /** Highest bid a team can make and still afford the minimum price for every other empty slot. */
@@ -124,12 +127,14 @@ function fillSets(g, ids, now) {
 
 /* ---- PSL 12 retentions ---- */
 const byName = new Map(PLAYERS.map((p) => [p.name, p]));
+const extra = new Set(Object.values(PSL12.EXTRA).flat());
 const fee = (p) => PSL12.FEES[p.name] ?? p.value;
 const keep = (t, p) => { t.squad.push({ id: p.id, price: fee(p), kept: true }); t.purse -= fee(p); };
 /** PSL 11 players a team may still choose to keep. */
-export const canRetain = (t) => PLAYERS.filter((p) => p.club === t.club && !p.psl12 && !t.squad.some((s) => s.id === p.id)).sort((a, b) => b.rating - a.rating);
+export const canRetain = (t) => PLAYERS.filter((p) => p.club === t.club && !p.psl12 && !extra.has(p.name) && !t.squad.some((s) => s.id === p.id)).sort((a, b) => b.rating - a.rating);
 function startRetentions(g, now) {
   for (const t of g.teams) for (const n of [PSL12.SIGNED[t.club], ...PSL12.RETAINED[t.club]]) if (n) keep(t, byName.get(n));
+  for (const t of g.teams) for (const n of PSL12.EXTRA[t.club]) t.squad.push({ id: byName.get(n).id, price: 0, kept: true, extra: true });
   g.phase = 'retain'; g.resumeAt = now + RETAIN_MS;
   for (const t of g.teams) t.ready = PSL12.FINAL;
   if (PSL12.FINAL) return finishRetentions(g, now);
@@ -140,6 +145,7 @@ export function retainProblem(g, ti, ids) {
   const t = g.teams[ti], options = new Set(canRetain(t).map((p) => p.id));
   if (!Array.isArray(ids) || new Set(ids).size !== ids.length || !ids.every((id) => options.has(id))) return 'bad';
   if (t.squad.length + ids.length > PSL12.MAX_KEEP) return 'many';
+  if (overseasCount(t) + ids.filter((id) => player(id).country !== 'PAK').length > MODES[g.mode].overseas) return 'overseas';
   const cost = ids.reduce((s, id) => s + fee(player(id)), 0), left = MODES[g.mode].squad - t.squad.length - ids.length;
   return t.purse - cost < MIN_PRICE * left ? 'purse' : null;
 }
@@ -154,6 +160,7 @@ function autoRetain(g, t) {
   const target = PSL12.MAX_KEEP - Math.floor(rnd(g) * 3);
   for (const p of canRetain(t)) {
     if (t.squad.length >= target) break;
+    if (p.country !== 'PAK' && overseasCount(t) >= MODES[g.mode].overseas) continue;
     const left = MODES[g.mode].squad - t.squad.length - 1;
     if (rnd(g) < 0.85 && t.purse - fee(p) > left * 190) keep(t, p);
   }
@@ -232,13 +239,20 @@ function schedule(g, now, opening = false) {
   g.lot.botAt = willing(g).length ? now + (fast ? 160 : ((opening ? 1500 : 700) + rnd(g) * 1700) * PACE[g.pace]) : 0;
 }
 
-export function bid(g, ti, now, expected, jump = false) {
+export function bid(g, ti, now, expected) {
   if (whyNot(g, ti) !== null) return false;
-  const price = jump ? jumpPrice(g) : nextPrice(g);
-  if (jump && price > maxBid(g, g.teams[ti])) return false;
+  const price = nextPrice(g);
   if (expected !== undefined && expected !== price) return false; // someone else got in first
-  g.lot.price = price; g.lot.leader = ti; g.lot.bids++; g.lot.jumped = jump;
-  g.lot.history.unshift([ti, price]); g.lot.history.length = Math.min(g.lot.history.length, 6); g.seq++;
+  return lead(g, ti, now, price, false);
+}
+/** Raises the Golden Bat: a bid at any higher step the team can afford. */
+export function golden(g, ti, now, price) {
+  if (whyNot(g, ti) !== null || !Number.isFinite(price) || price <= nextPrice(g) || price > maxBid(g, g.teams[ti]) || !onStep(g, price)) return false;
+  return lead(g, ti, now, price, true);
+}
+function lead(g, ti, now, price, jumped) {
+  g.lot.price = price; g.lot.leader = ti; g.lot.bids++; g.lot.jumped = jumped;
+  g.lot.history.unshift(jumped ? [ti, price, 1] : [ti, price]); g.lot.history.length = Math.min(g.lot.history.length, 6); g.seq++;
   schedule(g, now);
   return true;
 }
@@ -269,8 +283,8 @@ export function tick(g, now) {
     const w = willing(g);
     g.lot.botAt = 0;
     if (w.length) {
-      const ti = pick(g, w), far = jumpPrice(g);
-      return bid(g, ti, now, undefined, far < g.lot.limits[ti] * 0.75 && far <= maxBid(g, g.teams[ti]) && rnd(g) < 0.45);
+      const ti = pick(g, w), far = goldenPrices(g, Math.min(g.lot.limits[ti] * 0.75, maxBid(g, g.teams[ti])));
+      return far.length && rnd(g) < 0.3 ? golden(g, ti, now, pick(g, far)) : bid(g, ti, now);
     }
   }
   if (now < g.lot.endsAt) return false;

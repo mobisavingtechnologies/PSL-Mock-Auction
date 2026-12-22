@@ -3,6 +3,7 @@ import { STATS } from './stats.js';
 // name | country | role | 2026 price (lakh) | 2026 base (lakh) | PSL 11 franchise (the last one played for, from match records)
 // Prices: Wikipedia, "2026 Pakistan Super League personnel signings and auction".
 // Retained and directly signed players had no auction base, so theirs is set from their price.
+// PSL 12 signings (marked 12): reported yearly fee, held at 1400 for the biggest deals; Will Sutherland's is undisclosed, so he has 420.
 // Roles are hand-entered. Roles: B batter, W keeper, A all-rounder, F fast bowler, S spinner.
 const RAW = `
 Saim Ayub|PAK|A|1260|420|HK
@@ -123,7 +124,14 @@ Lockie Ferguson|NZ|F|763|420|QG|12
 Matt Henry|NZ|F|707|420|IU|12
 Kamindu Mendis|SL|A|638|420|LQ|12
 Adil Rashid|ENG|S|620|420|KK|12
-Lance Morris|AUS|F|550|420|MS|12`;
+Lance Morris|AUS|F|550|420|MS|12
+Mitchell Marsh|AUS|A|1400|420|HK|12
+Liam Livingstone|ENG|A|1400|420|KK|12
+Pathum Nissanka|SL|B|1100|420|KK|12
+Wanindu Hasaranga|SL|A|996|420|QG|12
+Jonny Bairstow|ENG|W|825|420|IU|12
+Jake Fraser-McGurk|AUS|B|795|420|MS|12
+Will Sutherland|AUS|A|420|420|QG|12`;
 
 /** Price and rating on one scale: 60 lakh is 60, 14 crore is 95. */
 const fromPrice = (v) => 60 + 35 * Math.log(v / 60) / Math.log(1400 / 60);

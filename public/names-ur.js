@@ -1,5 +1,6 @@
 // Player names in Urdu script. A name that is missing here is shown in English letters.
 export const NAMES_UR = {
+  'Mitchell Marsh': 'مچل مارش', 'Liam Livingstone': 'لیام لیونگ اسٹون', 'Pathum Nissanka': 'پاتھم نسانکا', 'Wanindu Hasaranga': 'ونیندو ہسارنگا', 'Jonny Bairstow': 'جونی بیئرسٹو', 'Jake Fraser-McGurk': 'جیک فریزر میک گرک', 'Will Sutherland': 'ول سدرلینڈ',
   'Saim Ayub': 'صائم ایوب', 'Shadab Khan': 'شاداب خان', 'Shaheen Shah Afridi': 'شاہین شاہ آفریدی', 'Babar Azam': 'بابر اعظم', 'Abrar Ahmed': 'ابرار احمد',
   'Mohammad Nawaz': 'محمد نواز', 'Usman Tariq': 'عثمان طارق', 'Mohammad Rizwan': 'محمد رضوان', 'Hassan Ali': 'حسن علی', 'Usman Khan': 'عثمان خان',
   'Sufiyan Muqeem': 'سفیان مقیم', 'Hassan Nawaz': 'حسن نواز', 'Salman Mirza': 'سلمان مرزا', 'Khushdil Shah': 'خوشدل شاہ', 'Abbas Afridi': 'عباس آفریدی',

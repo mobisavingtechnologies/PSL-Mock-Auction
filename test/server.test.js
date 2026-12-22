@@ -37,6 +37,8 @@ test('two friends can play in a room', async (t) => {
   const both = await Promise.all([post('act', { ...a, type: 'bid', price }), post('act', { ...b, type: 'bid', price })]);
   assert.equal(both.filter((r) => r.ok).length, 1, 'only one bid wins at one price');
   await until(() => wb.last.game.lot.leader !== null);
+  const ahead = wb.last.game.lot.leader, other = ahead === 1 ? a : b, far = E.goldenPrices(wb.last.game)[0];
+  assert.equal((await post('act', { ...other, type: 'bid', golden: true, price: far + 1 })).ok, false);
   assert.equal((await post('act', { ...b, type: 'pause', on: true })).error, 'host-only');
   assert.equal((await post('act', { ...b, type: 'react', n: 2 })).ok, true);
   assert.equal((await post('act', { ...b, type: 'react', n: 2 })).ok, false, 'reactions are rate limited');

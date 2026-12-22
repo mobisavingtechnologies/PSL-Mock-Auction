@@ -110,7 +110,13 @@ dialog::backdrop{background:#0009}dialog h2{font-size:28px}dialog .tonal{margin-
 .segment .choice{flex:1 1 auto}.segment .choice span{height:100%;white-space:nowrap;align-items:center;text-align:center;border:0;padding:var(--s1) var(--s2);font-weight:600}
 .daily{background:var(--main);color:var(--fink);border-radius:var(--r3);padding:var(--s5);display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4)}.daily h2{font-size:24px;margin-bottom:var(--s1)}.daily .grow{flex:1 1 200px}
 .daily button{flex:1 1 100%;background:var(--fink);color:var(--main);font-weight:700}
+.daily .second{background:transparent;color:var(--fink);border:1px solid var(--fink)}.daily .streak{margin-top:var(--s2);font-weight:700}.result-day{display:grid;gap:var(--s1)}.marks{font-size:26px;letter-spacing:2px;line-height:1.4}
+.install{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4)}.install[hidden]{display:none}.install h2{font-size:20px;margin:0}.install .grow{flex:1 1 180px}.steps{padding-inline-start:var(--s5);display:grid;gap:var(--s3)}
 .foot{display:grid;gap:var(--s2)}.foot a{color:var(--accent)}
+:root{--gold:#f4c430;--on-gold:#2b1d00}
+.golden{background:var(--gold);color:var(--on-gold);font-weight:700}.golden:disabled{opacity:.45}.dock-btns .golden{display:grid;justify-items:center;align-content:center;font-size:20px;line-height:1.1}.golden small{font:600 13px/1.2 var(--body)}
+.golden[aria-expanded=true]{box-shadow:inset 0 0 0 3px var(--on-gold)}.gold-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--s2);padding-bottom:var(--s2);animation:rise .2s var(--ease)}.dock .gold-row button{min-height:52px;padding:0 2px;font-size:clamp(13px,3.7vw,16px);white-space:nowrap}
+.stand.raised{box-shadow:inset 0 0 0 4px var(--gold);animation:raised .7s var(--ease)}.stand.raised .stand-text>p:first-child{justify-self:start;width:fit-content;background:var(--gold);color:var(--on-gold);font-weight:700;border-radius:var(--full);padding:0 var(--s3)}@keyframes raised{from{box-shadow:inset 0 0 0 12px var(--gold)}}
 .retain{padding-bottom:140px}.retain h1{font-size:clamp(28px,8vw,44px)}.keep{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:48px;cursor:pointer}.keep input{width:24px;height:24px;flex:none;accent-color:var(--accent)}
 .frozen{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s4);text-align:center}.frozen h2{font-size:32px}
 .bubbles{position:absolute;z-index:4;inset-inline:var(--s3);bottom:80px;display:grid;gap:var(--s2);justify-items:start;pointer-events:none}

@@ -4,6 +4,12 @@
 export const FINAL = false;
 export const UPDATED = '2026-12-22';
 export const SIGNED = { RP: 'Matthew Short', QG: 'Lockie Ferguson', IU: 'Matt Henry', LQ: 'Kamindu Mendis', KK: 'Adil Rashid', MS: 'Lance Morris' };
+/** Extra direct signings, allowed since 8 December 2026. Reported to be paid outside the auction purse, so they cost nothing here,
+ * but they do use a place among the seven. The rest of a player's old franchise can no longer keep him. */
+export const EXTRA = {
+  PZ: ['Kusal Mendis', 'Michael Bracewell'], LQ: ['Sikandar Raza', 'Daryl Mitchell'], KK: ['Liam Livingstone', 'Pathum Nissanka'], IU: ['Jonny Bairstow'],
+  QG: ['Wanindu Hasaranga', 'Will Sutherland'], MS: ['Jake Fraser-McGurk', 'Steve Smith'], HK: ['Mitchell Marsh'], RP: ['Riley Meredith'],
+};
 /** Announced so far. */
 export const RETAINED = {
   PZ: ['Aaron Hardie'], IU: ['Mark Chapman'], MS: ['Ashton Turner', 'Arafat Minhas', 'Sahibzada Farhan'],

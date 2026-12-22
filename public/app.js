@@ -1,10 +1,10 @@
 import { PLAYERS, CATEGORY } from './players.js';
 import { FRANCHISES, CLUBS, crestShapes } from './franchises.js';
-import { t, money, word, role, country, teamName, teamShort, playerName, lines, setLang, getLang, LANGS } from './i18n.js';
+import { t, money, paid, dearest, word, role, country, teamName, teamShort, playerName, lines, setLang, getLang, LANGS } from './i18n.js';
 import * as E from './engine.js';
 import * as PSL12 from './psl12.js';
 import { playSeason } from './season.js';
-import { today } from './daily.js';
+import { today, record, streakNow, mark } from './daily.js';
 import { squadCard } from './card.js';
 import { VOICE } from './voice.js';
 
@@ -57,6 +57,7 @@ const sfx = {
   bid: () => tone(620, 0.09, { type: 'triangle', volume: 0.1 }),
   tick: () => tone(900, 0.05, { type: 'square', volume: 0.05 }),
   hammer: () => { tone(190, 0.16, { type: 'triangle', volume: 0.5, drop: 0.4 }); tone(170, 0.2, { type: 'triangle', volume: 0.4, drop: 0.4, delay: 0.17 }); },
+  golden: () => [660, 880, 1320].forEach((f, i) => tone(f, 0.18, { type: 'triangle', volume: 0.16, delay: i * 0.07 })),
   win: () => [523, 659, 784].forEach((f, i) => tone(f, 0.25, { volume: 0.14, delay: 0.35 + i * 0.11 })),
 };
 /** Plays one of your own recordings for this moment, if there are any. Returns false when there are none. */
@@ -125,8 +126,9 @@ let deadline = 0, soloTimer = 0;
 function show(game) {
   session.game = game;
   deadline = performance.now() + (game.lot?.left ?? game.left ?? 0);
-  if (game.phase === 'over' && game.daily && session.solo && store.get('daily')?.number !== game.daily) {
-    const table = E.standings(game); store.set('daily', { number: game.daily, score: table.find((x) => x.i === 0).score.toFixed(1) });
+  if (game.phase === 'over' && game.daily && session.solo) {
+    const table = E.standings(game), place = table.findIndex((x) => x.i === 0), me = game.teams[0];
+    store.set('daily', record(store.get('daily'), { number: game.daily, score: table[place].score.toFixed(1), club: me.club, place: place + 1, teams: table.length, marks: me.squad.map((s) => mark(s, P(s.id).worth)).join('') }));
   }
   render();
 }
@@ -138,7 +140,7 @@ function startSolo(mode, human, saved, options = {}) {
   session = { solo: true, me: 0,
     act(type, x) {
       const now = Date.now();
-      const ok = type === 'retain' ? E.retain(g, 0, x.ids, now) : type === 'pause' ? E.pause(g, x.on, now) : type === 'pass' ? E.pass(g, 0, now) : E.bid(g, 0, now, undefined, type === 'jump');
+      const ok = type === 'retain' ? E.retain(g, 0, x.ids, now) : type === 'pause' ? E.pause(g, x.on, now) : type === 'pass' ? E.pass(g, 0, now) : type === 'golden' ? E.golden(g, 0, now, x.price) : E.bid(g, 0, now);
       if (ok) push();
     },
     leave() { clearInterval(soloTimer); store.set('solo3', null); },
@@ -164,8 +166,8 @@ function enterRoom(seat) {
   let stream, lost = false, retry = 0;
   // Free hosts sleep when no requests arrive, and an open stream may not count as one.
   const awake = setInterval(() => { if (session !== mine) return clearInterval(awake); api('act', { ...seat, type: 'check' }).catch(() => {}); }, 4 * 60e3);
-  const act = (type, x) => api('act', { ...seat, ...x, type: type === 'jump' ? 'bid' : type, jump: type === 'jump', price: type === 'bid' ? E.nextPrice(session.game) : type === 'jump' ? E.jumpPrice(session.game) : undefined })
-    .then((r) => { if (!r.ok && (type === 'bid' || type === 'jump')) toast(t('tooLate')); }).catch((e) => toast(e.message));
+  const act = (type, x) => api('act', { ...seat, ...x, type: type === 'golden' ? 'bid' : type, golden: type === 'golden', price: type === 'bid' ? E.nextPrice(session.game) : x?.price })
+    .then((r) => { if (!r.ok && (type === 'bid' || type === 'golden')) toast(t('tooLate')); }).catch((e) => toast(e.message));
   session = { me: 0, act, leave() { clearTimeout(retry); stream.close(); sessionStorage.removeItem('seat'); api('act', { ...seat, type: 'leave' }).catch(() => {}); }, again: () => act('start') };
   const mine = session;
   const onmessage = (e) => {
@@ -210,7 +212,31 @@ $('#quit').onclick = () => {
   session?.leave(); session = null; home();
 };
 
-let online = false;
+/* Installing on a phone. Android and desktop browsers offer a prompt; on an iPhone the person does it from the Share menu. */
+let installPrompt = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function installRow() {
+  const row = h('section', { className: 'card install' }, h('img', { src: 'icon-192.png', alt: '', width: 48, height: 48 }), h('div', { className: 'grow' }, h('h2', {}, t('install')), h('p', { className: 'soft small' }, t('installInfo'))),
+    h('button', { type: 'button', className: 'tonal', onclick: async () => {
+      if (!installPrompt) return openSheet(h('h2', { id: 'sheet-title' }, t('install')), h('ol', { className: 'steps' }, ['ios1', 'ios2', 'ios3'].map((k) => h('li', {}, t(k)))));
+      const p = installPrompt; installPrompt = null; showInstall(); await p.prompt();
+    } }, t('installDo')));
+  showInstall = () => { row.hidden = installed() || !(installPrompt || isApple); }; showInstall();
+  return row;
+}
+let showInstall = () => {}, showFriends = () => {};
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; showInstall(); });
+addEventListener('appinstalled', () => { installPrompt = null; showInstall(); });
+navigator.serviceWorker?.register('sw.js').catch(() => {}); // blocked in some private windows; the game works without it
+
+/** Is there a server that runs friend rooms? null means we do not know yet. */
+let online = null;
+async function checkOnline() {
+  online = await fetch('api/health').then((r) => r.ok && r.json()).then((d) => !!d?.rooms).catch(() => false);
+  showFriends();
+}
+addEventListener('online', checkOnline); addEventListener('offline', () => { online = false; showFriends(); });
 function home() {
   mounted = null;
   const saved = store.get('me') ?? {};
@@ -252,14 +278,19 @@ function home() {
   const solo = h('button', { type: 'submit', className: invite ? 'tonal' : 'primary' }, t('solo'));
   form.onsubmit = (e) => { e.preventDefault(); if (invite && online) return join.click(); const me = read(); if (me) startSolo(me.mode, { name: me.name, club: me.club }, null, { pace: me.pace }); };
   const joinRow = h('div', { className: 'join' }, h('label', { className: 'field' }, t('code'), code), join);
-  const friends = h('div', { className: 'stack', hidden: !online }, invite ? joinRow : [h('button', { type: 'button', className: 'tonal', onclick: go('create') }, t('create')), joinRow]);
-  form.append(h('div', { className: 'stack' }, invite ? [friends, solo] : [solo, friends]));
-  const d = today(), done = store.get('daily')?.number === d.number ? store.get('daily') : null;
-  const daily = h('section', { className: 'daily', club: d.club }, crest(d.club, 72), h('div', { className: 'grow' }, h('h2', {}, t('daily', { n: d.number })), h('p', {}, done ? t('dailyDone', { n: done.score }) : t('dailyInfo', { t: teamName(d.club) }))),
-    h('button', { type: 'button', onclick: () => { const me = read(); if (me) startDaily(me.name); } }, t(done ? 'dailyAgain' : 'dailyPlay')));
+  const needNet = h('p', { className: 'soft small' }, t('needNet'));
+  const friends = h('div', { className: 'stack' }, invite ? joinRow : [h('button', { type: 'button', className: 'tonal', onclick: go('create') }, t('create')), joinRow]);
+  form.append(h('div', { className: 'stack' }, invite ? [friends, needNet, solo] : [solo, friends, needNet]));
+  showFriends = () => { friends.hidden = !online; needNet.hidden = online !== false; }; showFriends();
+  const d = today(), last = store.get('daily'), done = last?.number === d.number ? last : null, streak = streakNow(last, d.number);
+  const daily = h('section', { className: 'daily', club: d.club }, crest(d.club, 72), h('div', { className: 'grow' }, h('h2', {}, t('daily', { n: d.number })), h('p', {}, done ? t('dailyDone', { n: done.score }) : t('dailyInfo', { t: teamName(d.club) })),
+      streak ? h('p', { className: 'streak' }, `🔥 ${t('streak', { n: streak })}${done ? '' : ` ${t('keepStreak')}`}`) : null),
+    done?.marks ? h('button', { type: 'button', onclick: () => shareDaily(done) }, t('shareDaily')) : null,
+    h('button', { type: 'button', className: done?.marks ? 'second' : '', onclick: () => startDaily(name.value.trim() || t('You')) }, t(done ? 'dailyAgain' : 'dailyPlay')));
   mount('home', h('div', { className: 'home enter' }, langSegment(() => $('input[name=lang]:checked')?.focus()),
     h('div', {}, h('h1', {}, t('title')), h('p', { className: 'lead' }, invite ? t('invited', { code: invite }) : t('lead'))),
-    invite ? form : saved.name ? [daily, form] : [form, daily],
+    invite ? form : saved.name || new URLSearchParams(location.search).has('daily') ? [daily, form] : [form, daily],
+    installRow(),
     h('div', { className: 'soft small foot' }, h('p', {}, t('foot')), h('p', {}, t('credit'), ' ', h('a', { href: 'https://cricsheet.org', rel: 'noopener', target: '_blank' }, 'Cricsheet'), ' (', h('a', { href: 'https://opendatacommons.org/licenses/by/1-0/', rel: 'noopener', target: '_blank' }, 'ODC-BY'), ')'))));
 }
 
@@ -267,6 +298,8 @@ const share = async (text, url) => {
   try { if (navigator.share) return await navigator.share({ text, url }); await navigator.clipboard.writeText(url ? `${text} ${url}` : text); toast(t('copied')); }
   catch (e) { if (e.name !== 'AbortError') toast(t('noShare')); }
 };
+/** The first try of the day as a short message for a group chat. */
+const shareDaily = (r) => share([`Aik Do Teen: ${t('daily', { n: r.number })}`, `${teamName(r.club)}: ${r.score} (${t('dailyPlace', { a: r.place, b: r.teams })})`, r.marks, r.streak > 1 && `🔥 ${t('streak', { n: r.streak })}`, t('beatMe')].filter(Boolean).join('\n'), `${location.origin}${location.pathname}?daily`);
 function lobby() {
   const r = session.room, host = session.me === 0;
   mounted = null;
@@ -290,12 +323,12 @@ function retentions() {
   const update = () => {
     const ids = [...picked], problem = E.retainProblem(g, session.me, ids), cost = ids.reduce((s, id) => s + P(id).value, 0);
     purse.textContent = t('purse', { x: money(me.purse - cost) }); count.textContent = `${locked + ids.length}/${PSL12.MAX_KEEP}`;
-    send.disabled = !!problem; send.textContent = problem === 'many' ? t('many', { n: PSL12.MAX_KEEP }) : problem ? t('tooDear') : t('keep', { n: locked + ids.length });
+    send.disabled = !!problem; send.textContent = problem === 'many' ? t('many', { n: PSL12.MAX_KEEP }) : problem === 'overseas' ? t('noOverseas', { n: E.MODES[g.mode].overseas }) : problem ? t('tooDear') : t('keep', { n: locked + ids.length });
   };
   const options = E.canRetain(me).map((p) => h('li', {}, h('label', { className: 'keep' }, h('input', { type: 'checkbox', onchange: (e) => { e.target.checked ? picked.add(p.id) : picked.delete(p.id); update(); } }), row(p.id, money(p.value)))));
   mount('retain', h('div', { className: 'home retain enter-kids' },
     h('div', { className: 'mine-head' }, crest(me.club, 72), h('div', {}, h('h1', {}, t('retainTitle')), h('p', { className: 'soft' }, t('retainLead', { t: teamName(me.club), n: PSL12.MAX_KEEP })))),
-    h('section', { className: 'card' }, h('ul', { className: 'list' }, me.squad.map((s) => h('li', { className: 'locked' }, crest(me.club, 32), row(s.id, money(s.price), P(s.id).psl12 ? t('signing') : t('announced')))), me.ready ? null : options), h('p', { className: 'soft small' }, t('retainNote', { d: PSL12.UPDATED }))),
+    h('section', { className: 'card' }, h('ul', { className: 'list' }, me.squad.map((s) => h('li', { className: 'locked' }, crest(me.club, 32), row(s.id, paid(s), t(s.extra ? 'extraSign' : P(s.id).psl12 ? 'signing' : 'announced')))), me.ready ? null : options), h('p', { className: 'soft small' }, t('retainNote', { d: PSL12.UPDATED }))),
     me.ready ? h('p', { className: 'lead' }, t('waitTeams'), ' ', ui.time) : h('div', { className: 'dock' }, h('div', { className: 'dock-info' }, purse, ui.time, count), h('div', { className: 'dock-btns' }, send))));
   update();
 }
@@ -329,8 +362,9 @@ function auction() {
         h('section', { className: 'card' }, h('h2', {}, t('franchises')), el('teams', 'div')),
         h('section', { className: 'card' }, h('h2', {}, t('justSold')), el('log', 'ul', 'list small'))),
       h('div', { className: 'dock' }, h('div', { className: 'dock-info' }, el('purse', 'span', 'num'), el('slots', 'span', 'num')),
+        el('gold', 'div', 'gold-row', { hidden: true, role: 'group', 'aria-label': t('goldenPick') }),
         h('div', { className: 'dock-btns' }, el('pass', 'button', 'tonal', { textContent: t('pass'), onclick: act('pass', 8) }),
-          el('jump', 'button', 'tonal two', { onclick: act('jump', 25) }), el('bid', 'button', 'primary two', { onclick: act('bid', 15) })))));
+          el('jump', 'button', 'golden', { onclick: () => { buzz(8); seen.gold = !seen.gold; seen.offers = ''; auction(); if (seen.gold) ui.gold.querySelector('button')?.focus(); } }, h('span', { 'aria-hidden': 'true' }, '🏏'), h('small', {}, t('golden'))), el('bid', 'button', 'primary two', { onclick: act('bid', 15) })))));
   }
   const set = (k, v) => { if (ui[k].textContent !== v) ui[k].textContent = v; };
   const intro = g.phase === 'intro', paused = g.phase === 'pause';
@@ -348,15 +382,16 @@ function auction() {
     set('set', t('setIs', { n: g.set + 1, s: word(g.sets[g.set].name) })); set('count', t('playerNo', { a: g.done, b: g.total }));
     set('name', playerName(p)); set('role', `${role(p)}${sep()}${country(p)}${p.country === 'PAK' ? '' : ` (${t('overseas')})`}`);
     set('cat', word(CATEGORY[p.base])); const form = formText(p); set('form', form); ui.form.parentNode.hidden = !form; set('base', money(g.lot.base)); set('was', money(p.value)); set('team', teamShort(p.club)); set('rating', String(p.rating));
-    set('label', led ? t('now') : t('opening')); set('price', money(led ? src.price : g.lot.base));
+    const up = led && !paused && g.lot.jumped; ui.stand.classList.toggle('raised', up);
+    set('label', up ? `🏏 ${t('goldenUp')}` : led ? t('now') : t('opening')); set('price', money(led ? src.price : g.lot.base));
     set('leader', !led ? t('noBid') : src.leader === session.me ? t('ahead') : `${teamName(lead.club)}${lead.bot ? '' : ` (${lead.name})`}`);
     const club = lead?.club ?? '';
     if (seen.club !== club) { seen.club = club; paint(ui.stand, club); ui.stand.classList.toggle('led', led); ui.badge.replaceChildren(club ? crest(club, 84) : ''); }
     const key = `${src.id} ${led ? src.price : 0}`;
     if (seen.price !== key) {
       seen.price = key; ui.price.classList.remove('bump'); void ui.price.offsetWidth; ui.price.classList.add('bump');
-      if (led && !paused) sfx.bid();
-      ui.history.replaceChildren(...g.lot.history.map(([i, x], n) => { const c = h('span', { className: 'chip num' }, `${g.teams[i].club} ${money(x)}`); paint(c, g.teams[i].club); if (n) c.classList.add('old'); return c; }));
+      if (led && !paused) up ? sfx.golden() : sfx.bid();
+      ui.history.replaceChildren(...g.lot.history.map(([i, x, up], n) => { const c = h('span', { className: 'chip num' }, `${up ? '🏏 ' : ''}${g.teams[i].club} ${money(x)}`); paint(c, g.teams[i].club); if (n) c.classList.add('old'); return c; }));
       const out = g.lot.history[1];
       set('talk', out && !paused && g.seq % 2 ? `${teamShort(g.teams[out[0]].club)}: "${out[0] === session.me ? t('yourTurn') : lines().TALK[(g.seq + src.id) % lines().TALK.length]}"` : '');
     }
@@ -370,12 +405,16 @@ function auction() {
       sfx.hammer(); const mine = src.leader === session.me; if (mine) buzz([30, 40, 60]); if (!(mine && voice('win')) && !voice(led ? 'sold' : 'unsold') && mine) sfx.win();
     }
   }
-  const why = E.whyNot(g, session.me), can = why === null, jump = can ? E.jumpPrice(g) : 0;
+  const why = E.whyNot(g, session.me), can = why === null, offers = can ? E.goldenPrices(g, E.maxBid(g, me)) : [];
   const label = { wait: t(intro ? 'waitSet' : 'waitNext'), full: t('isFull'), leading: t('ahead'), overseas: t('noOverseas', { n: m.overseas }), purse: t('noPurse'), passed: t('passed'), paused: t('paused') };
   const two = (k, small, big) => { const v = small + big; if (seen[k] !== v) { seen[k] = v; ui[k].replaceChildren(small ? h('small', {}, small) : '', h('span', { className: 'num' }, big)); } };
   two('bid', can ? t('bid') : '', can ? money(E.nextPrice(g)) : label[why]); ui.bid.disabled = !can;
-  const canJump = can && jump <= E.maxBid(g, me);
-  two('jump', t('jump'), canJump ? money(jump) : '…'); ui.jump.disabled = !canJump; ui.jump.hidden = !can;
+  if (!offers.length) seen.gold = false;
+  ui.jump.disabled = !offers.length; ui.jump.hidden = !can; ui.jump.setAttribute('aria-expanded', String(!!seen.gold)); ui.gold.hidden = !seen.gold;
+  if (seen.gold && seen.offers !== offers.join()) {
+    seen.offers = offers.join();
+    ui.gold.replaceChildren(...offers.map((x) => h('button', { className: 'golden num', onclick: () => { buzz(25); seen.gold = false; ui.gold.hidden = true; ui.jump.focus(); session.act('golden', { price: x }); } }, money(x))));
+  }
   ui.pass.disabled = !can; ui.pass.hidden = !can;
   set('purse', t('purse', { x: money(me.purse) })); set('slots', t('squad', { a: me.squad.length, b: m.squad, c: E.overseasCount(me), d: m.overseas }));
 
@@ -442,7 +481,7 @@ function squadSheet(i) {
   const g = session.game, team = g.teams[i], gaps = gapText(g, team);
   const head = h('div', { className: 'sheet-head', club: team.club }, crest(team.club, 72), h('div', {}, h('h2', { id: 'sheet-title' }, teamName(team.club)), h('p', {}, `${i === session.me ? t('mySquad') : who(team)}. ${t('purse', { x: money(team.purse) })}`)));
   openSheet(head, gaps ? h('p', { className: 'small' }, t(g.phase === 'over' ? 'short' : 'need', { x: gaps })) : '',
-    team.squad.length ? h('ul', { className: 'list' }, [...team.squad].sort((a, b) => b.price - a.price).map((s) => h('li', {}, h('span', { className: 'grow' }, h('strong', {}, PN(s.id)), h('br'), h('span', { className: 'soft small' }, [role(P(s.id)), `${t('rating')} ${P(s.id).rating}`, P(s.id).country === 'PAK' ? '' : t('overseas'), s.kept ? t('kept') : ''].filter(Boolean).join(sep()))), h('span', { className: 'right num' }, money(s.price))))) : h('p', {}, t('empty')));
+    team.squad.length ? h('ul', { className: 'list' }, [...team.squad].sort(dearest).map((s) => h('li', {}, h('span', { className: 'grow' }, h('strong', {}, PN(s.id)), h('br'), h('span', { className: 'soft small' }, [role(P(s.id)), `${t('rating')} ${P(s.id).rating}`, P(s.id).country === 'PAK' ? '' : t('overseas'), s.kept ? t('kept') : ''].filter(Boolean).join(sep()))), h('span', { className: 'right num' }, paid(s))))) : h('p', {}, t('empty')));
 }
 function setsSheet() {
   const g = session.game, owner = new Map(g.teams.flatMap((x) => x.squad.map((s) => [s.id, [x.club, s.price]])));
@@ -461,15 +500,16 @@ function results() {
   const bought = me.squad.filter((s) => !s.auto && !s.kept);
   const deal = [...bought].sort((a, b) => P(b.id).worth / b.price - P(a.id).worth / a.price)[0], top = [...bought].sort((a, b) => b.price - a.price)[0];
   mounted = null; $('#sheet').close();
-  const daily = g.daily ? store.get('daily') : null;
-  const text = `${g.daily ? `Aik Do Teen ${t('daily', { n: g.daily })}\n` : ''}${t('shareText', { t: teamName(me.club), r: score.toFixed(1), p: `${place}/${g.teams.length}` })}\n${me.squad.map((s) => `${PN(s.id)} (${money(s.price)})`).join('\n')}`;
+  const kept = g.daily ? store.get('daily') : null, daily = kept?.number === g.daily && kept.marks ? kept : null;
+  const text = `${g.daily ? `Aik Do Teen ${t('daily', { n: g.daily })}\n` : ''}${t('shareText', { t: teamName(me.club), r: score.toFixed(1), p: `${place}/${g.teams.length}` })}\n${me.squad.map((s) => `${PN(s.id)} (${paid(s)})`).join('\n')}`;
   const tile = (title, s) => s && h('div', { className: 'card' }, h('h2', {}, title), h('p', { className: 'big' }, PN(s.id)), h('p', { className: 'soft' }, t('before', { x: money(s.price), y: money(P(s.id).value) })));
   const real = E.realSquad(g, me.club).score, a = score.toFixed(1), b = real.toFixed(1);
   const preview = h('div', { className: 'preview' }), drawn = squadCard(g, me, score, place);
   drawn.then((c) => { c.setAttribute('role', 'img'); c.setAttribute('aria-label', t('cardOf', { n: me.name })); preview.replaceChildren(c); });
-  mount('results', h('div', { className: 'results enter' }, h('div', {}, h('h1', {}, place === 1 ? t('first') : t(place <= 3 ? 'good' : 'low', { n: place })), daily ? h('p', { className: 'lead' }, t('dailyFirst', { n: daily.score })) : null),
+  mount('results', h('div', { className: 'results enter' }, h('div', {}, h('h1', {}, place === 1 ? t('first') : t(place <= 3 ? 'good' : 'low', { n: place })), daily ? h('div', { className: 'result-day' }, h('p', { className: 'lead' }, t('dailyFirst', { n: daily.score })), h('p', { className: 'marks', role: 'img', 'aria-label': t('marks') }, daily.marks), h('p', { className: 'soft small' }, t('marks')), daily.streak > 1 ? h('p', { className: 'lead' }, `🔥 ${t('streak', { n: daily.streak })}`) : null) : null),
     h('div', { className: 'final' }, preview, h('div', { className: 'stack' },
-      h('button', { className: 'primary', onclick: () => shareCard(drawn, me.club) }, t('shareCard')), h('button', { className: 'tonal', onclick: season }, t('season')), h('button', { className: 'tonal', onclick: () => share(text) }, t('shareList')),
+      daily ? h('button', { className: 'primary', onclick: () => shareDaily(daily) }, t('shareDaily')) : null,
+      h('button', { className: daily ? 'tonal' : 'primary', onclick: () => shareCard(drawn, me.club) }, t('shareCard')), h('button', { className: 'tonal', onclick: season }, t('season')), h('button', { className: 'tonal', onclick: () => share(text) }, t('shareList')),
       session.solo || session.me === 0 ? h('button', { className: 'tonal', onclick: () => session.again() }, t('again')) : null,
       h('div', { className: 'card' }, h('h2', {}, t('real', { t: teamShort(me.club) })), h('p', { className: 'big' }, t(a === b ? 'realTie' : score > real ? 'realWin' : 'realLose', { a, b }))),
       tile(t('best'), deal), tile(t('top'), top))),
@@ -506,9 +546,12 @@ async function shareCard(drawn, club) {
 
 /* ---------- Start ---------- */
 setLang(store.get('lang') ?? 'ru'); paintTop();
-online = await fetch('api/health').then((r) => r.ok && r.json()).then((d) => !!d?.rooms).catch(() => false);
+// A sleeping server can take a minute to answer. Solo play does not need it, so do not wait long.
+const checked = checkOnline();
+await Promise.race([checked, new Promise((r) => setTimeout(r, 2500))]);
 const seat = (() => { try { return JSON.parse(sessionStorage.getItem('seat')); } catch { return null; } })();
 const savedGame = store.get('solo3');
+if (seat && online === null) await checked;
 if (seat && online) enterRoom(seat);
-else if (savedGame?.teams && !location.search) { try { startSolo(savedGame.mode, null, savedGame); } catch { store.set('solo3', null); home(); } }
+else if (savedGame?.teams && !new URLSearchParams(location.search).get('room')) { try { startSolo(savedGame.mode, null, savedGame); } catch { store.set('solo3', null); home(); } }
 else home();

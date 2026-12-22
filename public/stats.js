@@ -3,6 +3,12 @@
 // Contains information from Cricsheet (https://cricsheet.org), available under the
 // Open Data Commons Attribution License: https://opendatacommons.org/licenses/by/1-0/
 export const STATS = {
+  "Mitchell Marsh": [46,1502,928,36,36,39,2],
+  "Liam Livingstone": [31,532,355,19,276,433,18],
+  "Pathum Nissanka": [57,1672,1216,54,0,0,0],
+  "Wanindu Hasaranga": [45,294,247,28,1022,1309,73],
+  "Jonny Bairstow": [14,334,235,8,0,0,0],
+  "Jake Fraser-McGurk": [12,165,115,12,0,0,0],
   "Saim Ayub": [110,2377,1681,103,1068,1383,52],
   "Shadab Khan": [81,1247,853,55,1490,2099,81],
   "Shaheen Shah Afridi": [97,624,462,41,2071,2866,143],

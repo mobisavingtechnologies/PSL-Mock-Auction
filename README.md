@@ -28,6 +28,8 @@ The free plan sleeps after 15 quiet minutes and takes about a minute to wake. Ch
 - `public/lines.js`, `lines-ur.js`, `lines-en.js`: everything the auctioneer says, the reactions and the season reports
 - `public/season.js`, `public/daily.js`: make-believe season and the daily challenge
 - `public/card.js`: the squad picture
+- `public/og.png`: the picture shown when a link is shared. `icon-*.png`, `apple-touch-icon.png` and `manifest.webmanifest` are for installing on a phone
+- `public/sw.js`: keeps a copy on the phone so solo play works offline. New JavaScript files must be added to the list at the top of `server.js`
 - `public/voice.js`: list of your own auctioneer recordings
 - `public/engine.js`: auction rules and computer bidders
 - `public/app.js`: screens and sound
@@ -35,6 +37,7 @@ The free plan sleeps after 15 quiet minutes and takes about a minute to wake. Ch
 
 ## When the PSL 12 retentions are announced
 
+0. New direct signings go in `EXTRA` (paid outside the purse) with the player added to `players.js`, marked `12`.
 1. In `public/psl12.js`, list every kept player under `RETAINED`, spelled as in `players.js`. Put a fee in `FEES` where it differs from the PSL 11 price (in lakh).
 2. Update `UPDATED`, set `FINAL` to `true` and run `npm test`. The choosing screen then disappears.
 

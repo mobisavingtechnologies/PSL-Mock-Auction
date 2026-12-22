@@ -2,7 +2,7 @@
 import { PLAYERS } from './players.js';
 import { FRANCHISES, crestShapes } from './franchises.js';
 import { MODES } from './engine.js';
-import { t, money, getLang, teamName, playerName } from './i18n.js';
+import { t, money, paid, dearest, getLang, teamName, playerName } from './i18n.js';
 
 const onColour = (hex) => { const [a, b, c] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return a * 0.299 + b * 0.587 + c * 0.114 > 140 ? '#141414' : '#ffffff'; };
 export const LATIN = 'Bahnschrift, "Roboto Condensed", "Arial Narrow", sans-serif', URDU = '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif';
@@ -43,14 +43,14 @@ export async function squadCard(g, team, score, place) {
   box(50, 292, 980, 112, 18, f.alt);
   [[t('cRating'), score.toFixed(1)], [t('cPlace'), `${place}/${g.teams.length}`], [t('cSpent'), money(spent)]].forEach(([k, v], i) => { const px = 213 + i * 327; text(k, px, 330, { size: 24, weight: 500, align: 'center', fill: on }); text(v, px, 384, { size: 50, align: 'center', fill: on, max: 300 }); });
   // players
-  const list = [...team.squad].sort((a, b) => b.price - a.price), row = Math.min(112, 800 / list.length);
+  const list = [...team.squad].sort(dearest), row = Math.min(112, 800 / list.length);
   list.forEach((s, i) => {
     const p = PLAYERS[s.id], y = 432 + i * row, mid = y + (row - 8) / 2, size = Math.min(46, row * 0.56);
     box(50, y, 980, row - 8, 12, f.main); box(50, y, 980, row - 8, 12, f.ink, i ? 0.1 : 0.2);
     const tagH = Math.min(38, row - 18);
     box(66, mid - tagH / 2, 100, tagH, 8, f.alt); text(t(`tag${p.role}`), 116, mid + 9, { size: 25, align: 'center', fill: on, max: 86 });
     text(playerName(p) + (p.country === 'PAK' ? '' : ' *'), 186, mid + size * 0.35, { size, max: 560 });
-    text(money(s.price), 1008, mid + size * 0.33, { size: size * 0.88, weight: 600, align: 'right', max: 250 });
+    text(paid(s), 1008, mid + size * 0.33, { size: size * 0.88, weight: 600, align: 'right', max: 250 });
   });
   box(0, 1272, W, 78, 0, f.alt);
   text('AIK DO TEEN', 50, 1323, { size: 36, fill: on }); text(t('cFoot'), 1030, 1321, { size: 26, weight: 500, align: 'right', fill: on, max: 640 });

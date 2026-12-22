@@ -28,13 +28,15 @@ test('saved game survives JSON', () => {
   const g = E.resume(JSON.parse(JSON.stringify(E.createGame('quick', [{ name: 'A', club: 'LQ' }], 0))), 99999);
   assert.equal(E.tick(g, 99999), false);
 });
-test('PSL 11 bid steps and jump bids', () => {
+test('PSL 11 bid steps and the Golden Bat', () => {
   assert.deepEqual([60, 107.5, 110, 215, 220, 410, 420, 900].map(E.step), [2.5, 2.5, 5, 5, 10, 10, 15, 15]);
   const g = open('quick', [{ name: 'A', club: 'LQ' }, { name: 'B', club: 'KK' }]);
-  const jump = E.jumpPrice(g);
+  const offers = E.goldenPrices(g), jump = offers[1];
+  assert.equal(offers.length, 4);
+  for (const bad of [NaN, Infinity, -5, null, E.nextPrice(g), jump + 1, 1e9]) assert.equal(E.golden(g, 0, 1, bad), false, String(bad));
   assert.ok(jump > E.nextPrice(g));
-  assert.equal(E.bid(g, 0, 1, jump, true), true);
-  assert.equal(g.lot.price, jump); assert.deepEqual(g.lot.history[0], [0, jump]);
+  assert.equal(E.golden(g, 0, 1, jump), true);
+  assert.equal(g.lot.price, jump); assert.deepEqual(g.lot.history[0], [0, jump, 1]);
 });
 test('sets cover every player once, stars first', () => {
   for (const mode of ['quick', 'full']) {

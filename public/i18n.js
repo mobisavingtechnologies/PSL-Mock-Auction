@@ -34,6 +34,12 @@ export const TEXT = {
   daily: ['Aaj ka challenge #{n}', 'آج کا چیلنج #{n}', 'Today’s challenge #{n}'],
   dailyInfo: ['Aaj sab ke paas {t} hai, aur wohi khiladi. Kis ki team sab se achi?', 'آج سب کے پاس {t} ہے، اور وہی کھلاڑی۔ کس کی ٹیم سب سے اچھی؟', 'Everyone gets {t} and the same players today. Who builds the best team?'],
   dailyPlay: ['Challenge khelein', 'چیلنج کھیلیں', 'Play the challenge'], dailyDone: ['Aap ka score: {n}. Kal naya challenge aayega.', 'آپ کا اسکور: {n}۔ کل نیا چیلنج آئے گا۔', 'Your score: {n}. A new challenge comes tomorrow.'], dailyAgain: ['Practice karein', 'پریکٹس کریں', 'Practise'],
+  streak: ['{n} din lagataar!', '{n} دن لگاتار!', '{n} days in a row!'], keepStreak: ['Aaj bhi khelein, silsila na toote.', 'آج بھی کھیلیں، سلسلہ نہ ٹوٹے۔', 'Play today to keep it going.'],
+  shareDaily: ['Score share karein', 'اسکور شیئر کریں', 'Share your score'], beatMe: ['Mujhe hara ke dikhao!', 'مجھے ہرا کے دکھاؤ!', 'Can you beat me?'], dailyPlace: ['{b} mein se number {a}', '{b} میں سے نمبر {a}', 'number {a} of {b}'],
+  marks: ['🟢 sasta  🟡 theek  🔴 mehnga  ⚪ khud mila', '🟢 سستا  🟡 ٹھیک  🔴 مہنگا  ⚪ خود ملا', '🟢 bargain  🟡 fair  🔴 too dear  ⚪ auto-filled'],
+  needNet: ['Dosto ke sath khelne ke liye internet chahiye.', 'دوستوں کے ساتھ کھیلنے کے لیے انٹرنیٹ چاہیے۔', 'You need internet to play with friends.'],
+  install: ['Phone par rakhein', 'فون پر رکھیں', 'Keep it on your phone'], installInfo: ['Computer ke sath game internet ke baghair bhi chalegi.', 'کمپیوٹر کے ساتھ گیم انٹرنیٹ کے بغیر بھی چلے گی۔', 'Play the computer even without internet.'], installDo: ['Install karein', 'انسٹال کریں', 'Install'],
+  ios1: ['Yeh page Safari mein kholein.', 'یہ پیج سفاری میں کھولیں۔', 'Open this page in Safari.'], ios2: ['Share ka button dabayein.', 'شیئر کا بٹن دبائیں۔', 'Tap the Share button.'], ios3: ['“Add to Home Screen” chunein.', '“Add to Home Screen” چنیں۔', 'Choose “Add to Home Screen”.'],
   dailyFirst: ['Sirf pehli koshish ginti hai: {n}.', 'صرف پہلی کوشش گنی جاتی ہے: {n}۔', 'Only your first try counts: {n}.'],
   foot: ['Fans ka banaya hua game. PSL, PCB ya kisi franchise ka official game nahi. Badges hamare apne design hain. Sirf points, koi paisa nahi. Prices PSL 11 (2026) se hain.', 'فینز کا بنایا ہوا گیم۔ پی ایس ایل، پی سی بی یا کسی فرنچائز کا آفیشل گیم نہیں۔ بیجز ہمارے اپنے ڈیزائن ہیں۔ صرف پوائنٹس، کوئی پیسہ نہیں۔ قیمتیں پی ایس ایل 11 (2026) سے ہیں۔', 'Made by fans. Not an official game of the PSL, the PCB or any franchise. The badges are our own designs. Points only, no money. Prices are from PSL 11 (2026).'],
   credit: ['T20 stats:', 'ٹی ٹوئنٹی اعداد:', 'T20 stats:'],
@@ -52,6 +58,7 @@ export const TEXT = {
   // retentions
   retainTitle: ['Kis ko rakhna hai?', 'کس کو رکھنا ہے؟', 'Who do you keep?'], retainLead: ['{t} ke PSL 11 khiladi. Zyada se zyada {n} rakh sakte hain, baaqi auction mein jayenge.', '{t} کے پی ایس ایل 11 کھلاڑی۔ زیادہ سے زیادہ {n} رکھ سکتے ہیں، باقی آکشن میں جائیں گے۔', 'PSL 11 players of {t}. Keep up to {n}; the rest go to the auction.'],
   signing: ['Nayi direct signing', 'نئی ڈائریکٹ سائننگ', 'New direct signing'], announced: ['Retain ho chuke (khabar)', 'ریٹین ہو چکے (خبر)', 'Reported as retained'],
+  extraSign: ['Extra direct signing', 'اضافی ڈائریکٹ سائننگ', 'Extra direct signing'], outside: ['Purse se bahar', 'پرس سے باہر', 'Outside purse'],
   retainNote: ['Asli lists 13 January tak aani hain. Fees PSL 11 ki price ke barabar maani gayi hain. {d} tak ki khabron se.', 'اصلی لسٹیں 13 جنوری تک آنی ہیں۔ فیس پی ایس ایل 11 کی قیمت کے برابر مانی گئی ہے۔ {d} تک کی خبروں سے۔', 'The real lists are due by 13 January. Fees are assumed equal to PSL 11 prices. Based on news up to {d}.'],
   keep: ['{n} rakhein aur auction mein jayein', '{n} رکھیں اور آکشن میں جائیں', 'Keep {n} and go to the auction'], many: ['Sirf {n} rakh sakte hain', 'صرف {n} رکھ سکتے ہیں', 'You can keep only {n}'], tooDear: ['Baaqi squad ke liye purse nahi bachega', 'باقی اسکواڈ کے لیے پرس نہیں بچے گا', 'Not enough purse left for the rest'],
   waitTeams: ['Baaqi teams soch rahi hain…', 'باقی ٹیمیں سوچ رہی ہیں…', 'Waiting for the other teams…'], timeLeft: ['{n} second baaqi', '{n} سیکنڈ باقی', '{n} seconds left'], kept: ['Retained', 'ریٹینڈ', 'Retained'],
@@ -63,7 +70,7 @@ export const TEXT = {
   franchises: ['Franchises', 'فرنچائزز', 'Franchises'], justSold: ['Abhi abhi bike', 'ابھی ابھی بکے', 'Just sold'], noneSold: ['Pehla sauda abhi hona hai.', 'پہلا سودا ابھی ہونا ہے۔', 'No sales yet.'], unsold: ['Unsold', 'ان سولڈ', 'Unsold'],
   need: ['Abhi chahiye: {x}', 'ابھی چاہیے: {x}', 'Still needed: {x}'], short: ['Kami: {x}', 'کمی: {x}', 'Missing: {x}'], balanced: ['Team ka balance theek hai', 'ٹیم کا بیلنس ٹھیک ہے', 'The team is balanced'], seeSquad: ['Meri squad dekhein ({n})', 'میری اسکواڈ دیکھیں ({n})', 'See my squad ({n})'],
   keeper: ['keeper', 'کیپر', 'keeper'], bat: ['batter', 'بیٹر', 'batter'], bowl: ['bowler', 'بولر', 'bowler'],
-  pass: ['Rehne do', 'رہنے دو', 'Pass'], jump: ['Seedha', 'سیدھا', 'Jump to'], bid: ['Boli lagayein', 'بولی لگائیں', 'Bid'], purse: ['Purse: {x}', 'پرس: {x}', 'Purse: {x}'], squad: ['Squad {a}/{b}, overseas {c}/{d}', 'اسکواڈ {a}/{b}، اوورسیز {c}/{d}', 'Squad {a}/{b}, overseas {c}/{d}'],
+  pass: ['Rehne do', 'رہنے دو', 'Pass'], golden: ['Golden Bat', 'گولڈن بیٹ', 'Golden Bat'], goldenPick: ['Kahan tak uchhalein?', 'کہاں تک اچھالیں؟', 'How high?'], goldenUp: ['Golden Bat uth gaya!', 'گولڈن بیٹ اٹھ گیا!', 'Golden Bat raised!'], bid: ['Boli lagayein', 'بولی لگائیں', 'Bid'], purse: ['Purse: {x}', 'پرس: {x}', 'Purse: {x}'], squad: ['Squad {a}/{b}, overseas {c}/{d}', 'اسکواڈ {a}/{b}، اوورسیز {c}/{d}', 'Squad {a}/{b}, overseas {c}/{d}'],
   waitSet: ['Naya set aa raha hai', 'نیا سیٹ آ رہا ہے', 'New set coming up'], waitNext: ['Agla khiladi aa raha hai', 'اگلا کھلاڑی آ رہا ہے', 'Next player coming up'], isFull: ['Aap ki squad mukammal hai', 'آپ کی اسکواڈ مکمل ہے', 'Your squad is complete'], noOverseas: ['Overseas limit poori ({n})', 'اوورسیز کی حد پوری ({n})', 'Overseas limit reached ({n})'], noPurse: ['Purse mein itni jagah nahi', 'پرس میں اتنی جگہ نہیں', 'Not enough purse'], passed: ['Aap ne chhor diya', 'آپ نے چھوڑ دیا', 'You passed'],
   pause: ['Rokein', 'روکیں', 'Pause'], play: ['Jaari rakhein', 'جاری رکھیں', 'Continue'], paused: ['Waqfa! Chai ka time.', 'وقفہ! چائے کا ٹائم۔', 'Paused! Tea break.'], react: ['Dosto ko jawab dein', 'دوستوں کو جواب دیں', 'React'],
   mySquad: ['Aap ki squad', 'آپ کی اسکواڈ', 'Your squad'], empty: ['Abhi koi khiladi nahi.', 'ابھی کوئی کھلاڑی نہیں۔', 'No players yet.'], sets: ['Auction sets', 'آکشن سیٹس', 'Auction sets'], onNow: ['Abhi boli par', 'ابھی بولی پر', 'On sale now'], done: ['Mukammal', 'مکمل', 'Finished'], running: ['Jaari hai', 'جاری ہے', 'In progress'], nPlayers: ['{n} khiladi', '{n} کھلاڑی', '{n} players'],
@@ -83,6 +90,10 @@ export const TEXT = {
 };
 export const t = (key, vars = {}) => TEXT[key][col].replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 export const money = (l) => (l >= 100 ? t('crore', { n: +(l / 100).toFixed(2) }) : t('lakh', { n: l }));
+
+/** What a squad member cost. Extra PSL 12 signings are paid outside the purse. */
+export const paid = (s) => (s.extra ? t('outside') : money(s.price));
+export const dearest = (a, b) => (b.extra ? 1e6 : b.price) - (a.extra ? 1e6 : a.price);
 
 const TEAMS = { PZ: ['پشاور زلمی', 'زلمی'], LQ: ['لاہور قلندرز', 'قلندرز'], KK: ['کراچی کنگز', 'کنگز'], IU: ['اسلام آباد یونائیٹڈ', 'یونائیٹڈ'], QG: ['کوئٹہ گلیڈی ایٹرز', 'گلیڈی ایٹرز'], MS: ['ملتان سلطانز', 'سلطانز'], HK: ['حیدرآباد کنگز مین', 'کنگز مین'], RP: ['راولپنڈیز', 'پنڈیز'] };
 export const teamName = (c) => (lang === 'ur' ? TEAMS[c][0] : FRANCHISES[c].name);

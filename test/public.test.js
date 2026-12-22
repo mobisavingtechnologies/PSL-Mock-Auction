@@ -27,6 +27,21 @@ test('one address cannot flood rooms, others still can', async (t) => {
   assert.deepEqual([codes[19], codes[20]], [200, 429]);
   assert.equal((await post('create', host, '2.2.2.2, 9.9.9.9')).status, 200);
 });
+test('link previews and the offline copy', async (t) => {
+  const { port } = await start(t), base = `http://127.0.0.1:${port}`, get = (p) => fetch(base + p);
+  const html = await (await get('/?room=abcde')).text();
+  assert.match(html, /og:title" content="Room ABCDE:/); assert.ok(html.includes(`og:image" content="${base}/og.png"`));
+  assert.match(await (await get('/?daily')).text(), /og:title" content="Aaj ka challenge/);
+  assert.match(await (await get('/?room=%22%3E%3Cb')).text(), /og:title" content="Aik Do Teen/, 'odd codes never reach the page');
+  assert.match((await get('/og.png')).headers.get('content-type'), /^image\/png/);
+  const sw = await (await get('/sw.js')).text(), build = JSON.parse(sw.match(/^const BUILD = (.*);/)[1]);
+  assert.match(build.version, /^[0-9a-f]{12}$/);
+  for (const f of build.files) assert.equal((await get(f)).status, 200, f);
+  // every file the game imports must be in the offline copy
+  for (const f of build.files.filter((x) => x.endsWith('.js'))) for (const [, dep] of (await (await get(f)).text()).matchAll(/from '\.(\/[\w-]+\.js)'/g)) assert.ok(build.files.includes(dep), dep);
+  const m = await (await get('/manifest.webmanifest')).json();
+  for (const i of m.icons) assert.equal((await get('/' + i.src)).status, 200);
+});
 test('shutdown finishes while a player is connected', async (t) => {
   const { server, port, post } = await start(t);
   const seat = await (await post('create', host)).json();
