@@ -7,6 +7,7 @@ import { playSeason } from './season.js';
 import { today, record, recordFor, streakNow, mark } from './daily.js';
 import { squadCard, storyCard, leaders, timesOf } from './card.js';
 import { VOICE } from './voice.js';
+import { NAMES_UR } from './names-ur.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -122,7 +123,7 @@ function settings(focus) {
   openSheet(h('h2', { id: 'sheet-title' }, t('settings')), h('div', { className: 'stack' }, langSegment(() => settings('lang')),
     segment(t('theme'), ['system', 'light', 'dark'].map((v) => [v, t(v)]), store.get('theme') ?? 'system', (v) => { store.set('theme', v); slide ? document.startViewTransition(paintTheme).ready.catch(() => {}) : paintTheme(); }),
     segment(t('sound'), [['on', t('on')], ['off', t('off')]], soundOn() ? 'on' : 'off', (v) => { store.set('sound', v === 'on'); sfx.bid(); }),
-    h('div', { className: 'links' }, [['guide', () => guide()], ['about', about], ['privacy', privacy], ['feedback', feedback]].map(([k, go]) => h('button', { onclick: go }, t(k))))));
+    h('div', { className: 'links' }, [['players', () => playersOrSets()], ['guide', () => guide()], ['about', about], ['privacy', privacy], ['feedback', feedback]].map(([k, go]) => h('button', { onclick: go }, t(k))))));
   if (focus) $(`#sheet input[name=${focus}]:checked`)?.focus();
 }
 $('#settings').onclick = () => settings();
@@ -383,9 +384,10 @@ function home() {
       streak ? h('p', { className: 'streak' }, `🔥 ${t('streak', { n: streak })}${done ? '' : ` ${t('keepStreak')}`}`) : null),
     done?.marks ? h('button', { type: 'button', onclick: () => shareDaily(done) }, t('shareDaily')) : null,
     h('button', { type: 'button', className: done?.marks ? 'second' : '', onclick: () => startDaily(name.value.trim() || t('You')) }, t(done ? 'dailyAgain' : 'dailyPlay')));
+  const list = h('button', { type: 'button', className: 'tonal wide players-btn', onclick: () => playersSheet(picked('mode')) }, t('players'));
   mount('home', h('div', { className: 'home enter' }, askLang ? langSegment(() => $('input[name=lang]:checked')?.focus()) : null,
     h('div', {}, h('h1', {}, t('title')), h('p', { className: 'lead' }, invite ? t('invited', { code: invite }) : t('lead'))),
-    invite ? form : new URLSearchParams(location.search).has('daily') ? [daily, form] : [form, daily],
+    invite ? [form, list] : new URLSearchParams(location.search).has('daily') ? [daily, form, list] : [form, list, daily],
     installRow(),
     h('div', { className: 'soft small foot' }, h('p', {}, t('foot')), h('p', {}, t('credit'), ' ', h('a', { href: 'https://cricsheet.org', rel: 'noopener', target: '_blank' }, 'Cricsheet'), ' (', h('a', { href: 'https://opendatacommons.org/licenses/by/1-0/', rel: 'noopener', target: '_blank' }, 'ODC-BY'), ')'))));
 }
@@ -619,14 +621,49 @@ function squadSheet(i) {
     ...(groups.length ? groups.flatMap(([name, list]) => [h('h3', { className: 'group' }, `${name} (${list.length})`), h('ul', { className: 'list' }, list.map((s) => memberRow(s, E.isCaptain(g, team.club, s.id))))]) : [h('p', { className: 'soft empty' }, t('empty'))]),
     over ? h('button', { className: 'primary wide', onclick: () => sharePicture(squadCard(g, team, score, place), fileOf(team.club), squadText(g, i)) }, t('shareSquad')) : '');
 }
+/** A player in a list of sets. end: what to show at the far side. */
+function playerRow(id, end) {
+  const p = P(id);
+  return h('li', {}, h('span', { className: `role-tile small-tile t${p.base}` }, roleArt(p.role, 28)), h('span', { className: 'grow' }, h('strong', {}, PN(id)), h('span', { className: 'soft small block' }, [role(p), `${t('rating')} ${p.rating}`, p.country === 'PAK' ? '' : country(p)].filter(Boolean).join(sep()))), end);
+}
+/** During an auction its own sets are the useful ones: they show who was sold and what is next. */
+const playersOrSets = () => { const g = session?.game; g?.sets?.length && g.phase !== 'over' ? setsSheet() : playersSheet(g?.mode ?? store.get('me')?.mode); };
+const plain = (s) => s.toLowerCase().replaceAll('ي', 'ی').replaceAll('ك', 'ک').replace(/[^\p{L}]/gu, '');
+/** Every set and its players, to read before an auction. */
+function playersSheet(mode) {
+  const body = h('div', {}), none = h('p', { className: 'soft empty', hidden: true }, t('noPlayer'));
+  let groups = [];
+  const filter = () => {
+    const q = plain(find.value); let any = false;
+    for (const { el, rows } of groups) {
+      let hits = 0;
+      for (const { li, p } of rows) { li.hidden = !!q && !plain(p.name).includes(q) && !plain(NAMES_UR[p.name] ?? '').includes(q); if (!li.hidden) hits++; }
+      el.hidden = !hits; el.open = !!q && hits > 0; any ||= hits > 0;
+    }
+    if (!q && groups.length) groups[0].el.open = true;
+    none.hidden = any;
+  };
+  const find = h('input', { type: 'search', value: '', autocomplete: 'off', oninput: filter });
+  const fill = (m) => {
+    const c = E.catalogue(m), count = c.sets.reduce((n, s) => n + s.ids.length, 0), quick = Object.values(E.MODES.quick.pool).reduce((a, b) => a + b, 0);
+    const group = (name, list) => { const rows = list.map(([id, end]) => ({ p: P(id), li: playerRow(id, end) })); return { rows, el: h('details', {}, h('summary', {}, h('strong', {}, name), h('span', { className: 'soft small' }, t('nPlayers', { n: rows.length }))), h('ul', { className: 'list' }, rows.map((r) => r.li))) }; };
+    groups = c.sets.map((s, n) => group(`${n + 1}. ${word(s.name)}`, s.ids.map((id) => [id, h('span', { className: 'num' }, money(P(id).base))])));
+    if (c.held.length) groups.push(group(t('held'), c.held.map((x) => [x.id, h('span', { className: 'chip', club: x.club }, teamShort(x.club))])));
+    body.replaceChildren(h('p', { className: 'soft small set-note' }, t('setsNote', { n: count, s: c.sets.length }), ' ', c.mode === 'full' ? t('quickNote', { n: quick }) : t('psl12Note')), ...groups.map((g) => g.el));
+    filter();
+  };
+  const first = E.MODES[mode]?.retain ? 'psl12' : 'full';
+  openSheet(title('players'), h('div', { className: 'stack' }, segment(t('mode'), ['full', 'psl12'].map((m) => [m, t(m)]), first, fill, 'sets'), h('label', { className: 'field' }, t('findPlayer'), find)), body, none);
+  fill(first);
+}
 function setsSheet() {
   const g = session.game, owner = new Map(g.teams.flatMap((x) => x.squad.map((s) => [s.id, [x.club, s.price]])));
   const status = (id, n) => {
     if (owner.has(id)) { const [c, x] = owner.get(id); return h('span', { className: 'chip num', club: c }, `${c} ${money(x)}`); }
     const gone = n < g.set || g.seen.includes(id);
-    return h('span', { className: 'soft' }, g.phase === 'bidding' && g.lot?.id === id ? t('onNow') : gone ? t('unsold') : money(P(id).base));
+    return h('span', { className: 'soft num' }, g.phase === 'bidding' && g.lot?.id === id ? t('onNow') : gone ? t('unsold') : money(P(id).base));
   };
-  openSheet(h('h2', { id: 'sheet-title' }, t('sets')), ...g.sets.map((s, n) => h('details', { open: n === g.set }, h('summary', {}, h('strong', {}, `${n + 1}. ${word(s.name)}`), h('span', { className: 'soft small' }, n < g.set ? t('done') : n === g.set ? t('running') : t('nPlayers', { n: s.ids.length }))), h('ul', { className: 'list small' }, s.ids.map((id) => h('li', {}, h('span', { className: 'grow' }, PN(id), h('span', { className: 'soft' }, ` ${role(P(id))}`)), status(id, n)))))));
+  openSheet(h('h2', { id: 'sheet-title' }, t('sets')), ...g.sets.map((s, n) => h('details', { open: n === g.set }, h('summary', {}, h('strong', {}, `${n + 1}. ${word(s.name)}`), h('span', { className: 'soft small' }, n < g.set ? t('done') : n === g.set ? t('running') : t('nPlayers', { n: s.ids.length }))), h('ul', { className: 'list' }, s.ids.map((id) => playerRow(id, status(id, n)))))));
   $('#sheet details[open]')?.scrollIntoView({ block: 'start' });
 }
 

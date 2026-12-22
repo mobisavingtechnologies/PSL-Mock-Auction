@@ -177,4 +177,6 @@ dialog .figures{margin-bottom:var(--s4)}.group{font-size:.9375rem;color:var(--so
 [lang=ur] .figures dt,[lang=ur] .figures dd,[lang=ur] .bar-top{line-height:1.9}[lang=ur] .outcome h1{font-size:clamp(1.35rem,5.5vw,2.2rem)}
 .figures dt::first-letter{text-transform:uppercase}dialog .figures dd{font-size:1.0625rem}.rank,[lang=ur] .rank{flex:none;text-align:center;width:32px;line-height:1;font-family:"Barlow Semi Condensed",sans-serif}.pictures .actions button{flex:1 1 130px;padding-inline:var(--s2)}
 @media(max-width:520px){.top5 .role-tile{display:none}}
+.set-note{margin:var(--s4) 0 var(--s3)}.players-btn{min-height:56px}
+dialog summary{list-style:none}dialog summary::-webkit-details-marker{display:none}dialog summary strong{flex:1}dialog summary::after{content:"";flex:none;width:8px;height:8px;margin:0 var(--s1);border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s var(--ease)}dialog details[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

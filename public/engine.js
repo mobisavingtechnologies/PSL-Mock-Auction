@@ -135,8 +135,18 @@ const keep = (t, p) => { t.squad.push({ id: p.id, price: fee(p), kept: true }); 
 export const isCaptain = (g, club, id) => !!MODES[g.mode].retain && PSL12.CAPTAINS[club] === player(id).name;
 /** PSL 11 players a team may still choose to keep. */
 export const canRetain = (t) => PLAYERS.filter((p) => p.club === t.club && !p.psl12 && !extra.has(p.name) && !t.squad.some((s) => s.id === p.id)).sort((a, b) => b.rating - a.rating);
+/** Players a team is already known to have, by name. The extra signings are separate because they cost nothing. */
+const known = (club) => [...new Set([PSL12.SIGNED[club], PSL12.CAPTAINS[club], ...PSL12.RETAINED[club]])].filter(Boolean);
+/** The sets as they stand before an auction, for reading: no game needed. held: PSL 12 players who already have a team. */
+export function catalogue(mode) {
+  const m = MODES[mode].retain ? mode : 'full'; // a quick auction draws its players from the full list
+  const held = m === 'full' ? [] : CLUBS.flatMap((club) => [...known(club), ...PSL12.EXTRA[club]].map((n) => ({ club, id: byName.get(n).id }))), gone = new Set(held.map((x) => x.id));
+  const sets = buildSets(m, PLAYERS.filter((p) => !p.psl12 && !gone.has(p.id) && (m !== 'full' || !p.wide)).map((p) => p.id));
+  for (const s of sets) s.ids.sort((a, b) => a - b);
+  return { mode: m, held, sets };
+}
 function startRetentions(g, now) {
-  for (const t of g.teams) for (const n of new Set([PSL12.SIGNED[t.club], PSL12.CAPTAINS[t.club], ...PSL12.RETAINED[t.club]])) if (n) keep(t, byName.get(n));
+  for (const t of g.teams) for (const n of known(t.club)) keep(t, byName.get(n));
   for (const t of g.teams) for (const n of PSL12.EXTRA[t.club]) t.squad.push({ id: byName.get(n).id, price: 0, kept: true, extra: true });
   g.phase = 'retain'; g.resumeAt = now + RETAIN_MS;
   for (const t of g.teams) t.ready = PSL12.FINAL;

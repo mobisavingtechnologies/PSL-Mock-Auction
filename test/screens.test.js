@@ -43,7 +43,7 @@ for (const [mode, lang, daily] of [['quick', 'ru'], ['full', 'ur'], ['psl12', 'e
     await back(); assert.ok(p.find('#sheet').open && !p.find('form'), 'Back asks before leaving');
     p.button(t('stay')).click(); await rest(); assert.ok(!p.find('form'), 'keep playing');
     p.find('#quit').click(); p.button(t('quit')); p.find('.danger').click(); await rest(); assert.ok(p.find('form'), 'home');
-    p.find('#settings').click(); for (const k of ['about', 'privacy', 'feedback', 'guide']) { p.button(t(k)).click(); assert.ok(p.find('#sheet-title'), k); p.find('#settings').click(); }
+    p.find('#settings').click(); for (const k of ['players', 'about', 'privacy', 'feedback', 'guide']) { p.button(t(k)).click(); assert.ok(p.find('#sheet-title'), k); p.find('#settings').click(); }
     await back(); assert.ok(!p.find('#sheet').open && !p.history.left, 'Back closes a window on the home screen');
     await back(); assert.ok(p.history.left, 'Back on the home screen leaves the site');
     assert.deepEqual(errors, []);

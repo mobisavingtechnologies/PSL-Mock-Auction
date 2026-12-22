@@ -80,3 +80,13 @@ test('season is consistent', () => {
     }
   }
 });
+test('the list of sets matches what an auction really sells', () => {
+  const ids = (sets) => sets.map((s) => [s.name, s.ids]);
+  assert.deepEqual(ids(E.catalogue('full').sets), ids(E.createGame('full', [{ name: 'A', club: 'LQ' }], 0).sets));
+  assert.deepEqual(E.catalogue('quick'), E.catalogue('full'));
+  const c = E.catalogue('psl12'), sale = c.sets.flatMap((s) => s.ids), g = E.createGame('psl12', [{ name: 'A', club: 'LQ' }], 0);
+  assert.equal(new Set([...sale, ...c.held.map((x) => x.id)]).size, sale.length + c.held.length, 'nobody is listed twice');
+  E.retain(g, 0, [], 0);
+  assert.ok(g.sets.flatMap((s) => s.ids).every((id) => sale.includes(id)), 'everyone sold was listed');
+  for (const { club, id } of c.held) assert.ok(g.teams.find((t) => t.club === club).squad.some((s) => s.id === id));
+});
